@@ -1,3 +1,4 @@
+import { aiActions, identity } from './agents.mjs';
 import { releaseChecks } from './updates.mjs';
 import { remoteTask, taskTools, protocol } from './mcp.mjs';
 import { serveLink } from './link.mjs';
@@ -51,11 +52,16 @@ async function mcp(hub, actor, { method, id = null, params = {} }) {
   if (common) return result(common);
   if (method === 'tools/call' && tools.some((t) => t.name === params?.name)) {
     try {
-      const data = await (['resume_task', 'handoff_task'].includes(params.name)
+      const data = await (['resume_task', 'handoff_task', 'task_activity'].includes(params.name)
         ? remoteTask(hub, actor, params.name, params.arguments ?? {})
         : hub.use(actor, params.name, params.arguments || {}));
       return result({
-        content: [{ type: 'text', text: JSON.stringify({ ...data, expiresAt: actor.expires }) }],
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify({ ...data, agent: identity(actor), expiresAt: actor.expires }),
+          },
+        ],
       });
     } catch (e) {
       if (!(e instanceof Problem || e instanceof RelayError)) throw e;
@@ -256,6 +262,7 @@ export function start({
           registration,
           guests,
           ttl: hub.ttl,
+          agents: actor ? await hub.agents(actor.id) : [],
           updates: actor?.name ? await updates.status() : undefined,
         });
       rate(ip + ':auth', 30);
@@ -274,7 +281,7 @@ export function start({
         } finally {
           deriving--;
         }
-      } else if (['logout', 'destroyGuest', 'generate', 'revoke'].includes(action)) {
+      } else if (['logout', 'destroyGuest', 'generate', 'revoke', ...aiActions].includes(action)) {
         info = await hub.manage(action, body, token);
         if (['logout', 'destroyGuest'].includes(action)) setCookie('', 0);
       } else throw new Problem('未知操作。');

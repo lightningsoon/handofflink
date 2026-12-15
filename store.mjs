@@ -1,3 +1,16 @@
+import {
+  agentSchema,
+  aiActions,
+  label,
+  identity,
+  clientList,
+  event,
+  insertActivity,
+  latestAuthor,
+  author,
+  activities,
+  activityQuery,
+} from './agents.mjs';
 import { taskDiff } from './relay.mjs';
 import { cursor, renderLog, savedLogSQL } from './changes.mjs';
 import { relay } from './relay.mjs';
@@ -29,7 +42,9 @@ export async function derive(password, salt) {
   );
   return hashPassword(password, salt, 32, { N: 131072, r: 8, p: 1, maxmem: 192 * 1024 * 1024 });
 }
-export const logSchema = `
+export const logSchema =
+  agentSchema() +
+  `
 CREATE TABLE IF NOT EXISTS handoff_changes(
  seq INTEGER PRIMARY KEY AUTOINCREMENT,hash TEXT REFERENCES relays(hash) ON DELETE CASCADE,
  saved TEXT REFERENCES records(version) ON DELETE CASCADE,version TEXT NOT NULL UNIQUE,parent TEXT,created INTEGER NOT NULL,delta TEXT NOT NULL
@@ -106,19 +121,22 @@ export function library({ dir, ttl = 30 * day, now = Date.now }) {
   }
   clean();
   function credential(owner, kind, expires) {
-    const token = { guest: 'mhg_', session: 'mhs_', api: 'mha_' }[kind] + random();
+    const token = { guest: 'mhg_', session: 'mhs_', api: 'mha_', agent: 'mha_' }[kind] + random();
     sql('INSERT INTO credentials VALUES(?,?,?,?)').run(digest(token), owner, kind, expires);
     return token;
   }
   function identify(token, mode = 'session') {
     if (!token || typeof token !== 'string' || token.length > 100) return null;
-    const actor = sql(`SELECT o.id,o.name,o.expires,c.kind,c.expires AS validUntil FROM credentials c
-      JOIN owners o ON o.id=c.owner WHERE c.hash=? AND c.expires>? AND (o.expires IS NULL OR o.expires>?)`).get(
-      digest(token),
-      now(),
-      now(),
-    );
-    return actor && (mode === 'session' ? actor.kind === 'session' : actor.kind !== 'session')
+    const actor =
+      sql(`SELECT o.id,o.name,o.expires,c.kind,c.expires AS validUntil,i.id AS ai_id,i.label AS ai_label FROM credentials c
+      JOIN owners o ON o.id=c.owner LEFT JOIN ai_clients i ON i.hash=c.hash AND i.owner=c.owner WHERE c.hash=? AND c.expires>? AND (o.expires IS NULL OR o.expires>?)`).get(
+        digest(token),
+        now(),
+        now(),
+      );
+    return actor &&
+      (actor.kind !== 'agent' || actor.ai_id) &&
+      (mode === 'session' ? actor.kind === 'session' : actor.kind !== 'session')
       ? actor
       : null;
   }
@@ -163,6 +181,7 @@ export function library({ dir, ttl = 30 * day, now = Date.now }) {
       );
       names.push({ from: project, to: dest });
     }
+    sql('UPDATE ai_clients SET owner=?,hash=NULL WHERE owner=?').run(to, from);
     sql('DELETE FROM owners WHERE id=? AND name IS NULL').run(from);
     return names;
   }
@@ -231,6 +250,38 @@ export function library({ dir, ttl = 30 * day, now = Date.now }) {
       sql('DELETE FROM owners WHERE id=?').run(owner.id);
       return {};
     }
+    if (aiActions.includes(action))
+      return tx(() => {
+        const account = owner.id;
+        let id = args.aiId;
+        if (action === 'add_ai') {
+          id = randomUUID();
+          sql('INSERT INTO ai_clients(id,owner,label) VALUES(?,?,?)').run(id, account, label(args.name));
+        } else {
+          check(
+            typeof id === 'string' &&
+              sql('SELECT id FROM ai_clients WHERE id=? AND owner=?').get(id, account),
+            '找不到该 AI。',
+            404,
+          );
+          if (action === 'rename_ai') {
+            sql('UPDATE ai_clients SET label=? WHERE id=? AND owner=?').run(
+              label(args.name),
+              id,
+              account,
+            );
+            return { aiId: id };
+          }
+          sql(
+            "DELETE FROM credentials WHERE owner=? AND kind='agent' AND hash=(SELECT hash FROM ai_clients WHERE id=? AND owner=?)",
+          ).run(account, id, account);
+          if (action === 'revoke_ai') return { aiId: id };
+        }
+        const expires = owner.expires ?? now() + 90 * day;
+        const key = credential(account, 'agent', expires);
+        sql('UPDATE ai_clients SET hash=? WHERE id=? AND owner=?').run(digest(key), id, account);
+        return { key, expires, aiId: id };
+      });
     check(owner.name, '请先登录个人账号。', 403);
     return tx(() => {
       sql("DELETE FROM credentials WHERE owner=? AND kind='api'").run(owner.id);
@@ -258,9 +309,14 @@ export function library({ dir, ttl = 30 * day, now = Date.now }) {
   function use(actor, action, args = {}) {
     return tx(() => {
       const result = execute(actor, action, args);
+      const log = event(actor, action, result, now());
+      if (log) sql(insertActivity).run(...log);
+      if (['read_memory', 'preview_backup'].includes(action) && result.version !== 'new')
+        result.lastAuthor = author(sql(latestAuthor).get(result.version));
       renew(actor);
       return {
         ...result,
+        agent: identity(actor),
         expiresAt: actor.expires,
         ...(actor.expires ? { message: '临时保存至 ' + new Date(actor.expires).toISOString() } : {}),
       };
@@ -293,6 +349,10 @@ export function library({ dir, ttl = 30 * day, now = Date.now }) {
       ).get(owner, key, args.backupId);
       check(row, '未找到此版本。', 404);
       return row;
+    }
+    if (action === 'task_activity') {
+      const [statement, ...values] = activityQuery(owner, key, args);
+      return { activity: activities(sql(statement).all(...values)) };
     }
     if (action === 'task_history')
       return { history: renderLog(sql(savedLogSQL).all(owner, key, cursor(args.before))) };
@@ -357,13 +417,17 @@ export function library({ dir, ttl = 30 * day, now = Date.now }) {
           version,
           prev.version === 'new' ? null : prev.version,
           created,
-          JSON.stringify(update.delta),
+          JSON.stringify({ ...update.delta, agent: identity(actor) }),
         );
       }
       return { address, version, created, backupId: version, ...(update ? { committed: true } : {}) };
     }
   }
   return {
+    agents: async (id) =>
+      sql(clientList)
+        .all(id)
+        .map((r) => ({ ...r, expires: r.expires ? Number(r.expires) : null })),
     releaseQuery: (statement, ...args) =>
       adapter
         .prepare(statement)

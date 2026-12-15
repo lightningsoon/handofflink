@@ -18,6 +18,7 @@ async function session(action: string, args = {}) {
 }
 type Actor = { id: string; expires: number | null; validUntil: number; name: string | null };
 type Status = {
+  agents: { id: string; label: string; expires: number | null }[];
   updates?: {
     version: string;
     enabled: boolean;
@@ -116,15 +117,21 @@ function App() {
       if (info.key || info.recovery) {
         view(info.key ? 'key' : 'recovery');
         setSecret(info.key || info.recovery);
-        setNote(info.key ? '有效期至 ' + new Date(info.expires).toLocaleString('zh-CN') : '');
-      } else view('');
+        setNote(
+          info.key
+            ? (info.aiId ? 'AI ID ' + info.aiId + ' · ' : '') +
+                '有效期至 ' +
+                new Date(info.expires).toLocaleString('zh-CN')
+            : '',
+        );
+      } else view(action.endsWith('_ai') ? 'access' : '');
       if (info.moved?.length) {
         if (!info.recovery) view('success');
         setNote(
           '已转入 ' + info.moved.map((x: { to: string }) => x.to).join('、') + '，原访客 Key 已失效。',
         );
       }
-      if (actor) draft.current = '';
+      if (actor && !action.endsWith('_ai')) draft.current = '';
       await update();
     } catch (e) {
       setError((e as Error).message);
@@ -270,24 +277,97 @@ function App() {
                   </button>
                 </>
               )}
+              {actor && (
+                <section className="ai-list">
+                  <h3>我的 AI</h3>
+                  <p>
+                    每个助手或窗口单独用一个 Key，同名也能按 ID 查回操作。所有 Key
+                    均可读写整个任务库。名称和 ID 不加密。
+                  </p>
+                  <form
+                    className="ai-row"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      act('add_ai', { name: new FormData(e.currentTarget).get('aiName') });
+                    }}
+                  >
+                    <input
+                      name="aiName"
+                      aria-label="AI 名称"
+                      placeholder="如 Codex 研发"
+                      required
+                      maxLength={40}
+                      autoComplete="off"
+                    />
+                    <button className="btn primary">添加 AI</button>
+                  </form>
+                  {status.agents.map((ai) => {
+                    const active = ai.expires && ai.expires > Date.now();
+                    const aiId = ai.id;
+                    return (
+                      <article key={ai.id}>
+                        <strong>{ai.label}</strong> ·{' '}
+                        {active
+                          ? '有效至 ' + new Date(ai.expires!).toLocaleDateString('zh-CN')
+                          : '已停用'}
+                        <code>{ai.id}</code>
+                        <div className="actions">
+                          <button
+                            className="ghost"
+                            onClick={() => {
+                              const name = prompt('新名称，历史记录保留原名', ai.label);
+                              if (name && name !== ai.label) act('rename_ai', { aiId, name });
+                            }}
+                          >
+                            改名
+                          </button>
+                          <button
+                            className="ghost"
+                            onClick={() => {
+                              if (
+                                !active ||
+                                confirm('换 Key 后该 AI 的旧 Key 将立即失效，历史和 ID 保留。')
+                              )
+                                act('rotate_ai', { aiId });
+                            }}
+                          >
+                            {active ? '更换 Key' : '重新启用'}
+                          </button>
+                          {active && (
+                            <button
+                              className="ghost"
+                              onClick={() =>
+                                confirm('只停用这一个 AI 的 Key，保留历史记录？') &&
+                                act('revoke_ai', { aiId })
+                              }
+                            >
+                              停用
+                            </button>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </section>
+              )}
               {actor && !guest && (
                 <>
                   <p>
-                    {actor.name} 的项目长期存放在本服务器。API Key 有效期为 90
-                    天，可读写整个个人库。生成新 Key 会撤销旧 Key。
+                    {actor.name} 的账号 Key 有效期为 90 天。以下操作只影响共用 Key，不影响上方各个 AI
+                    的独立 Key。
                   </p>
                   <div className="actions">
                     <button
                       className="btn primary"
-                      onClick={() => confirm('生成新 Key 并撤销旧 Key？') && act('generate')}
+                      onClick={() => confirm('生成新的共用 Key 并撤销旧的共用 Key？') && act('generate')}
                     >
-                      生成 API Key
+                      生成共用 Key
                     </button>
                     <button
                       className="btn outline"
-                      onClick={() => confirm('撤销现有 Key？') && act('revoke')}
+                      onClick={() => confirm('撤销共用 Key？') && act('revoke')}
                     >
-                      撤销 Key
+                      撤销共用 Key
                     </button>
                   </div>
                 </>
@@ -297,7 +377,7 @@ function App() {
                   <p>支持 Bearer 令牌的 MCP 客户端可使用这个地址</p>
                   <pre>{location.origin}/mcp</pre>
                   <p>
-                    两端连接同一任务库后，直接说「去 Memory Hub 交接一下工作」或「从 Memory Hub
+                    各个 AI 连接同一任务库后，直接说「去 Memory Hub 交接一下工作」或「从 Memory Hub
                     接手工作」。
                   </p>
                   {status.updates && (
@@ -417,7 +497,10 @@ function App() {
           )}
           {note && <p>{note}</p>}
           {secret && (
-            <button className="btn primary" onClick={() => view('')}>
+            <button
+              className="btn primary"
+              onClick={() => view(note.startsWith('AI ID') ? 'access' : '')}
+            >
               我已保存
             </button>
           )}

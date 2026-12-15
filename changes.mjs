@@ -81,6 +81,7 @@ export function renderLog(rows) {
       created: Number(created),
       seq: Number(seq),
       kind: d.kind,
+      ...(d.agent ? { agent: d.agent } : {}),
       changes: d.kind === 'plain' ? d.changes : undefined,
     };
   });

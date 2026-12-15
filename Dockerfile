@@ -2,7 +2,7 @@ ARG NODE_IMAGE=node:24-alpine
 FROM ${NODE_IMAGE}
 WORKDIR /app
 ENV HOST=0.0.0.0 PORT=8787 DATA_DIR=/app/data
-COPY updates.mjs mcp.mjs changes.mjs handoff.mjs link.mjs relay.mjs store.mjs server.mjs archive.mjs package.json LICENSE THIRD-PARTY-NOTICES.txt ./
+COPY agents.mjs updates.mjs mcp.mjs changes.mjs handoff.mjs link.mjs relay.mjs store.mjs server.mjs archive.mjs package.json LICENSE THIRD-PARTY-NOTICES.txt ./
 COPY public/ ./public/
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node

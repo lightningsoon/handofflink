@@ -1,3 +1,16 @@
+import {
+  agentSchema,
+  aiActions,
+  label,
+  identity,
+  clientList,
+  event,
+  insertActivity,
+  latestAuthor,
+  author,
+  activities,
+  activityQuery,
+} from './agents.mjs';
 import { taskDiff } from './relay.mjs';
 import pg from 'pg';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
@@ -77,7 +90,7 @@ export async function postgres({
   if (migrate)
     await tx(async (c) => {
       await c.query('SELECT pg_advisory_xact_lock(710630012)');
-      await c.query(schema);
+      await c.query(schema + agentSchema(true));
     });
   const adapter = {
     target: 'records',
@@ -121,7 +134,7 @@ export async function postgres({
     }
   }
   async function credential(c, id, kind, expires) {
-    const token = { guest: 'mhg_', session: 'mhs_', api: 'mha_' }[kind] + random();
+    const token = { guest: 'mhg_', session: 'mhs_', api: 'mha_', agent: 'mha_' }[kind] + random();
     await c.query('INSERT INTO credentials VALUES($1,$2,$3,$4)', [digest(token), id, kind, expires]);
     return token;
   }
@@ -132,18 +145,21 @@ export async function postgres({
     if (typeof token !== 'string' || !token || token.length > 100) return null;
     const r = await one(
       c,
-      `SELECT o.id,o.name,o.expires,k.kind,k.expires AS until
-     FROM credentials k JOIN owners o ON o.id=k.owner WHERE k.hash=? AND k.expires>? AND (o.expires IS NULL OR o.expires>?)` +
+      `SELECT o.id,o.name,o.expires,k.kind,k.expires AS until,i.id AS ai_id,i.label AS ai_label
+     FROM credentials k JOIN owners o ON o.id=k.owner LEFT JOIN ai_clients i ON i.hash=k.hash AND i.owner=k.owner WHERE k.hash=? AND k.expires>? AND (o.expires IS NULL OR o.expires>?)` +
         (lock ? ' FOR UPDATE OF o' : ''),
       digest(token),
       now(),
       now(),
     );
-    if (!r || (mode === 'session') !== (r.kind === 'session')) return null;
+    if (!r || (r.kind === 'agent' && !r.ai_id) || (mode === 'session') !== (r.kind === 'session'))
+      return null;
     return {
       id: r.id,
       name: r.name,
       kind: r.kind,
+      ai_id: r.ai_id,
+      ai_label: r.ai_label,
       expires: r.expires ? Number(r.expires) : null,
       validUntil: Number(r.until),
     };
@@ -273,6 +289,7 @@ export async function postgres({
           ]);
           moved.push({ from: project, to: dest });
         }
+        await c.query('UPDATE ai_clients SET owner=$1,hash=NULL WHERE owner=$2', [id, from.id]);
         await c.query('DELETE FROM owners WHERE id=$1', [from.id]);
       }
       return { ...(await session(c, id)), moved, recovery: action === 'login' ? undefined : recovery };
@@ -294,6 +311,48 @@ export async function postgres({
         await c.query('DELETE FROM owners WHERE id=$1', [a.id]);
         return {};
       }
+      if (aiActions.includes(action)) {
+        const account = a.id;
+        let id = args.aiId;
+        if (action === 'add_ai') {
+          id = randomUUID();
+          await c.query(sql('INSERT INTO ai_clients(id,owner,label) VALUES(?,?,?)'), [
+            id,
+            account,
+            label(args.name),
+          ]);
+        } else {
+          check(
+            typeof id === 'string' &&
+              (await one(c, 'SELECT id FROM ai_clients WHERE id=? AND owner=?', id, account)),
+            '找不到该 AI。',
+            404,
+          );
+          if (action === 'rename_ai') {
+            await c.query(sql('UPDATE ai_clients SET label=? WHERE id=? AND owner=?'), [
+              label(args.name),
+              id,
+              account,
+            ]);
+            return { aiId: id };
+          }
+          await c.query(
+            sql(
+              "DELETE FROM credentials WHERE owner=? AND kind='agent' AND hash=(SELECT hash FROM ai_clients WHERE id=? AND owner=?)",
+            ),
+            [account, id, account],
+          );
+          if (action === 'revoke_ai') return { aiId: id };
+        }
+        const expires = a.expires ?? now() + 90 * day;
+        const key = await credential(c, account, 'agent', expires);
+        await c.query(sql('UPDATE ai_clients SET hash=? WHERE id=? AND owner=?'), [
+          digest(key),
+          id,
+          account,
+        ]);
+        return { key, expires, aiId: id };
+      }
       check(a.name, '请先登录个人账号。', 403);
       await c.query("DELETE FROM credentials WHERE owner=$1 AND kind='api'", [a.id]);
       if (action === 'revoke') return {};
@@ -314,6 +373,7 @@ export async function postgres({
       'list_projects',
       'list_backups',
       'task_history',
+      'task_activity',
     ].includes(action);
     async function execute(c) {
       if (!readOnly || a.expires) {
@@ -328,6 +388,10 @@ export async function postgres({
             )
           ).rows.map((r) => r.project),
         };
+      if (action === 'task_activity') {
+        const [statement, ...values] = activityQuery(owner, key, args);
+        return { activity: activities((await c.query(sql(statement), values)).rows) };
+      }
       if (action === 'task_history')
         return {
           history: renderLog((await c.query(sql(savedLogSQL), [owner, key, cursor(args.before)])).rows),
@@ -409,22 +473,29 @@ export async function postgres({
             version,
             prev.version === 'new' ? null : prev.version,
             created,
-            JSON.stringify(update.delta),
+            JSON.stringify({ ...update.delta, agent: identity(a) }),
           ],
         );
       }
       return { address, version, created, backupId: version, ...(update ? { committed: true } : {}) };
     }
     const result =
-      readOnly && !a.expires
+      readOnly &&
+      !a.expires &&
+      !(a.kind !== 'session' && ['read_memory', 'preview_backup'].includes(action))
         ? await execute(pool)
         : await tx(async (c) => {
             const value = await execute(c);
+            const log = event(a, action, value, now());
+            if (log) await c.query(sql(insertActivity), [...log]);
+            if (['read_memory', 'preview_backup'].includes(action) && value.version !== 'new')
+              value.lastAuthor = author(await one(c, latestAuthor, value.version));
             await renew(c, a);
             return value;
           });
     return {
       ...result,
+      agent: identity(a),
       expiresAt: a.expires,
       ...(a.expires ? { message: '临时保存至 ' + new Date(a.expires).toISOString() } : {}),
     };
@@ -439,6 +510,11 @@ export async function postgres({
     forget,
     clean,
     ttl,
+    agents: async (id) =>
+      (await pool.query(sql(clientList), [id])).rows.map((r) => ({
+        ...r,
+        expires: r.expires ? Number(r.expires) : null,
+      })),
     releaseQuery: (statement, ...args) =>
       adapter
         .prepare(statement)

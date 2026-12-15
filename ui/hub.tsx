@@ -500,8 +500,8 @@ export default function Hub({
                 )}
               </>
             )}
-            {active.startsWith('relay-') && (
-              <Changes key={active} project={active} owner={currentOwner} />
+            {active && currentOwner && (
+              <Changes key={active + row.version} project={active} owner={currentOwner} />
             )}
           </article>
         </section>

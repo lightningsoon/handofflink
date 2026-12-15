@@ -25,10 +25,12 @@ export function archive(dir, target = join(dir, 'archives')) {
     const history = output
       .prepare("SELECT 1 FROM live.sqlite_master WHERE name='handoff_changes'")
       .get();
+    const agents = output.prepare("SELECT 1 FROM live.sqlite_master WHERE name='ai_clients'").get();
     output.exec(`BEGIN;
       INSERT INTO main.owners SELECT * FROM live.owners WHERE expires IS NULL;
       INSERT INTO main.records SELECT r.* FROM live.records r JOIN main.owners a ON a.id=r.owner;
       ${history ? 'INSERT INTO main.handoff_changes SELECT c.* FROM live.handoff_changes c JOIN main.records r ON c.saved=r.version;' : ''}
+      ${agents ? 'INSERT INTO main.ai_clients SELECT i.id,i.owner,i.label,NULL FROM live.ai_clients i JOIN main.owners o ON i.owner=o.id; INSERT INTO main.ai_activity SELECT e.* FROM live.ai_activity e JOIN main.records r ON e.saved=r.version;' : ''}
       COMMIT;`);
     if (output.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok')
       throw Error('备份校验失败。');

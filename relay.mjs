@@ -1,3 +1,4 @@
+import { linkAgent, activities, activityQuery } from './agents.mjs';
 import { emptySeal, unpack, isSealed, prefix } from './handoff.mjs';
 import { RelayError, edit, difference, validateText, renderLog, cursor, bytes } from './changes.mjs';
 export { RelayError };
@@ -69,6 +70,7 @@ export async function relay(db, body, owner, now = Date.now, allow = true) {
       'diff',
       'update',
       'history',
+      'activity',
       'reuse',
       'claim',
       'destroy',
@@ -84,6 +86,19 @@ export async function relay(db, body, owner, now = Date.now, allow = true) {
   const time = now(),
     expires = time + windowMs;
   const q = (s, ...args) => db.prepare(s).bind(...args);
+  const ai = ['open', 'diff', 'save', 'update'].includes(action) ? linkAgent(body.ai) : null;
+  const record = (version, op) =>
+    q(
+      'INSERT INTO ai_activity(hash,version,created,operation,agent_id,label,source) SELECT hash,revision,?,?,?,?,? FROM relays WHERE hash=? AND revision=? AND expires>?',
+      time,
+      op,
+      ai.id,
+      ai.name,
+      ai.source,
+      hash,
+      version,
+      time,
+    );
   const current = ' WHERE hash=? AND expires>?',
     checked = current + ' AND revision=?';
   const args = [hash, time, typeof revision === 'string' ? revision : ''];
@@ -169,20 +184,28 @@ export async function relay(db, body, owner, now = Date.now, allow = true) {
       await db.batch([q('DELETE FROM relays WHERE hash=? AND expires<=?', hash, time)]);
       throw gone();
     }
-    return receipt(row);
+    if (row && ai) await db.batch([record(row.revision, 'read_memory')]);
+    return receipt(row, ai ? { agent: ai } : {});
   }
-  if (action === 'history') {
+  if (action === 'activity' || action === 'history') {
     const rows = await db.batch([
       q('SELECT revision,expires FROM relays' + current, hash, time),
-      q(
-        'SELECT seq,version,parent,created,delta FROM handoff_changes WHERE hash=? AND seq<? ORDER BY seq DESC LIMIT 12',
-        hash,
-        cursor(body.before),
-      ),
+      action === 'activity'
+        ? q(...activityQuery(null, null, body, hash))
+        : q(
+            'SELECT seq,version,parent,created,delta FROM handoff_changes WHERE hash=? AND seq<? ORDER BY seq DESC LIMIT 12',
+            hash,
+            cursor(body.before),
+          ),
     ]);
     const row = rows[0].results[0];
     if (!row) throw gone();
-    return receipt(row, { history: renderLog(rows[1].results) });
+    return receipt(
+      row,
+      action === 'activity'
+        ? { activity: activities(rows[1].results) }
+        : { history: renderLog(rows[1].results) },
+    );
   }
   const prior = await q('SELECT revision,content,expires FROM relays' + current, hash, time).first();
   if (!prior) throw gone();
@@ -218,13 +241,25 @@ export async function relay(db, body, owner, now = Date.now, allow = true) {
         hash,
         next,
       ),
+      q(
+        'UPDATE ai_activity SET saved=?,hash=NULL WHERE hash=? AND EXISTS (SELECT 1 FROM relays WHERE hash=? AND revision=?)',
+        next,
+        hash,
+        hash,
+        next,
+      ),
       q('DELETE FROM relays WHERE hash=? AND revision=?', hash, next),
     ]);
     if (!won.results.length) throw conflict();
     return { project, expiresAt: null, message: '文档与变更记录已永久保存到个人任务库。原链接已失效。' };
   }
-  const { content, delta, changed } = diff(prior.content, body);
+  const { ai: reported, ...fields } = body;
+  const { content, delta, changed } = diff(prior.content, fields);
   const info = { changed, kind: delta.kind, changes: changed ? delta.changes : [], parent: revision };
+  if (ai) {
+    delta.agent = info.agent = ai;
+    if (action === 'diff') await db.batch([record(revision, 'diff')]);
+  }
   if (action === 'diff')
     return receipt({ revision, expires: prior.expires }, { ...info, committed: false });
   if (!changed) {
@@ -235,6 +270,7 @@ export async function relay(db, body, owner, now = Date.now, allow = true) {
         ...args,
       ),
     );
+    if (row && ai) await db.batch([record(revision, 'unchanged')]);
     return receipt(row, { ...info, committed: false });
   }
   const [updated] = await db.batch([
@@ -248,6 +284,7 @@ export async function relay(db, body, owner, now = Date.now, allow = true) {
       ...args,
     ),
     log(next, revision, delta),
+    ...(ai ? [record(next, 'update')] : []),
   ]);
   return receipt(updated.results[0], { ...info, committed: true });
 }

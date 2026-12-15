@@ -72,7 +72,7 @@ export async function serveLink(req, invoke) {
       if (
         !body ||
         Object.keys(body).some(
-          (k) => !['op', 'content', 'patch', 'encryptedPatch', 'revision', 'envelope'].includes(k),
+          (k) => !['op', 'ai', 'content', 'patch', 'encryptedPatch', 'revision', 'envelope'].includes(k),
         )
       )
         throw new RelayError('不得提交密钥或额外字段。');
@@ -87,15 +87,24 @@ export async function serveLink(req, invoke) {
       });
     }
     if (req.method !== 'GET') throw new RelayError('仅支持 GET 和 POST。', 405);
-    if (url.searchParams.get('history') === '1')
+    if (url.searchParams.get('history') === '1' || url.searchParams.get('activity') === '1')
       return json(
         await invoke({
-          action: 'history',
+          action: url.searchParams.get('activity') === '1' ? 'activity' : 'history',
+          agent: url.searchParams.get('agent') ?? undefined,
           token,
           before: url.searchParams.has('before') ? Number(url.searchParams.get('before')) : undefined,
         }),
       );
-    const result = await invoke({ action: 'open', token });
+    let ai;
+    if (req.headers.has('x-memory-hub-ai')) {
+      try {
+        ai = JSON.parse(decodeURIComponent(req.headers.get('x-memory-hub-ai')));
+      } catch {
+        throw new RelayError('AI 身份头格式错误。');
+      }
+    }
+    const result = await invoke({ action: 'open', token, ai });
     const secure = isSealed(result.content);
     const envelope = unpack(result.content);
     const filled = Boolean(result.content && result.content !== emptySeal);

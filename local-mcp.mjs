@@ -37,11 +37,14 @@ export function encryptedClient(origin, token) {
       );
     return response.json();
   }
-  return async function call(name, input) {
+  return async function call(name, input = {}) {
     const args = taskArgs(name, input, true);
     const { address, baseVersion } = args;
+    if (name === 'task_activity') return request(name, args);
     const scope = JSON.stringify([base.origin, address]);
-    const row = await request('read_memory', { address });
+    const row = args.version
+      ? await request('preview_backup', { address, backupId: args.version })
+      : await request('read_memory', { address });
     const first = row.version === 'new';
     let previous = '',
       stored,
@@ -59,7 +62,13 @@ export function encryptedClient(origin, token) {
       }
     }
     if (name === 'resume_task')
-      return taskContext({ ...row, address, content: previous, localKey: stored?.receipt });
+      return taskContext({
+        ...row,
+        historical: !!args.version,
+        address,
+        content: previous,
+        localKey: stored?.receipt,
+      });
     if (baseVersion !== row.version) throw new RelayError('版本冲突，先调用 resume_task 再合并。');
     if (first && args.patch !== undefined) throw new RelayError('首次请提交完整文档。');
     const next = args.patch === undefined ? args.content : edit(previous, args.patch).text;
@@ -67,6 +76,7 @@ export function encryptedClient(origin, token) {
     if (previous === next)
       return {
         version: row.version,
+        agent: row.agent,
         address,
         committed: false,
         localKey: stored.receipt,
