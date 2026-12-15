@@ -1,3 +1,4 @@
+import { taskDiff } from './relay.mjs';
 import pg from 'pg';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { derive, digest, random, check, Problem } from './store.mjs';
@@ -6,6 +7,11 @@ import { renderLog, savedLogSQL, cursor, validateText } from './changes.mjs';
 
 const day = 86400000;
 const schema = `
+CREATE TABLE IF NOT EXISTS hub_release(
+ id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 1,due BIGINT NOT NULL DEFAULT 0,lease BIGINT NOT NULL DEFAULT 0,
+ checked_at BIGINT NOT NULL DEFAULT 0,latest TEXT,failed INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO hub_release(id) VALUES(1) ON CONFLICT(id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS owners(
  id text PRIMARY KEY,name text UNIQUE,salt text,pass bytea,recovery text,expires bigint,
  CHECK ((name IS NULL AND expires IS NOT NULL) OR (name IS NOT NULL AND expires IS NULL)));
@@ -362,9 +368,16 @@ export async function postgres({
         await c.query('DELETE FROM records WHERE owner=$1 AND project=$2', [owner, key]);
         return { removed: key };
       }
-      check(['save_memory', 'restore_backup', 'backup_memory'].includes(action), '未知操作。');
-      const content =
-        action === 'backup_memory'
+      check(
+        ['sync_task', 'save_memory', 'restore_backup', 'backup_memory'].includes(action),
+        '未知操作。',
+      );
+      const update = action === 'sync_task' ? taskDiff(prev, args) : null;
+      if (update && !update.changed)
+        return { address, version: prev.version, created: prev.created, committed: false };
+      const content = update
+        ? update.content
+        : action === 'backup_memory'
           ? prev.content
           : action === 'restore_backup'
             ? (await preview()).content
@@ -388,7 +401,19 @@ export async function postgres({
         'INSERT INTO records(owner,project,version,created,content) VALUES($1,$2,$3,$4,$5)',
         [owner, key, version, created, content],
       );
-      return { address, version, created, backupId: version };
+      if (update) {
+        await c.query(
+          sql('INSERT INTO handoff_changes(saved,version,parent,created,delta) VALUES(?,?,?,?,?)'),
+          [
+            version,
+            version,
+            prev.version === 'new' ? null : prev.version,
+            created,
+            JSON.stringify(update.delta),
+          ],
+        );
+      }
+      return { address, version, created, backupId: version, ...(update ? { committed: true } : {}) };
     }
     const result =
       readOnly && !a.expires
@@ -414,6 +439,11 @@ export async function postgres({
     forget,
     clean,
     ttl,
+    releaseQuery: (statement, ...args) =>
+      adapter
+        .prepare(statement)
+        .bind(...args)
+        .first(),
     relay: (body, actor, allow) => relay(adapter, body, actor?.name ? actor.id : null, now, allow),
     healthy: () => pool.query('SELECT 1'),
     close: () => pool.end(),

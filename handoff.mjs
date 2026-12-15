@@ -68,7 +68,7 @@ export const patchProtocol =
   patchFormat +
   '先 POST {"op":"diff","revision":"当前版本","patch":[...]} 预览，确认范围无误后用同一版本和同一内容将 op 改为 update 提交。首次提交将 patch 换成 content。';
 export const sealedProtocol =
-  '完全加密。只能在可信本地环境用密码库计算差异和加解密。不得上传明文、密钥或明文 diff。已有交接请先向我询问本地密钥文件位置，校验 envelope 并依次解密 patches。首次按 envelope 提交整份加密文档，密钥仅写入受保护的本地文件，告诉我保存位置。后续沿用原密钥和标题，使用新 IV，向 encryptedPatch 提交一个加密包，其中加密的明文是 JSON {"base":"修改前完整正文的 UTF-8 SHA-256 小写十六进制","patch":[...]}。每次应用前核对 base，认证失败立即停止。可用随包 seal.mjs 的 open 和 diff 子命令。将 op 设为 diff 预检，再以 update 提交同一加密包。仅在链过长时提交新的 envelope 检查点。无本地执行能力时停止。';
+  '完全加密。只能在可信本地环境用密码库计算差异和加解密。不得上传明文、密钥或明文 diff。先确认有属于用户、持久且受保护的本地存储，临时沙箱不能保管唯一密钥。密钥丢失后即使注册也无法找回正文。已有交接先用本地索引核对密钥，校验 envelope 并依次解密 patches，找不到原密钥就停止，不能替换。首次用本地安全随机源生成密钥，保存到用户私有目录（目录 0700，文件 0600，禁止覆盖，排除版本控制），记录公开标题和原始 32 字节密钥的 SHA-256 小写十六进制指纹。优先在已安装且可信的自部署包目录用 node seal.mjs vault task.md task.json "公开标题" 生成加密包和本地密钥索引，接手时用 node seal.mjs open-local task.json restored.md。确认落盘与本地解密成功后才可上传 envelope。用独立代码块在对话中展示可执行的密钥定位命令 node seal.mjs locate <实际64位指纹>，替换占位符，并列出标题和指纹。未使用随包工具时用等效的只核验位置或指纹的真实本地命令。禁止打印密钥、在命令中写入密钥或插入未经验证的标题。提醒用户单独备份密钥目录，指纹不能恢复密钥。后续沿用原密钥和标题，使用新 IV，向 encryptedPatch 提交一个加密包，其中加密的明文是 JSON {"base":"修改前完整正文的 UTF-8 SHA-256 小写十六进制","patch":[...]}。每次应用前核对 base，认证失败立即停止。可用随包 seal.mjs 的 open 和 diff 子命令。将 op 设为 diff 预检，再以 update 提交同一加密包。仅在链过长时提交新的 envelope 检查点。无本地执行能力时停止。';
 export function promptFor(url, secure) {
   return [
     '任务交接链接 ' + url,

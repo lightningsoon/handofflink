@@ -1,3 +1,4 @@
+import { remember, lookup, locate } from './vault.mjs';
 import { difference, edit, validateText } from './changes.mjs';
 // Optional local-only tool. No network, no keys in arguments or standard output.
 import { createHash, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
@@ -57,7 +58,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   process.umask(0o077);
   const [command, input, keyFile, output, title] = process.argv.slice(2);
   const write = (name, value) => writeFileSync(name, value, { mode: 0o600, flag: 'wx' });
-  if (command === 'seal' && input && keyFile && output && title) {
+  if (command === 'locate' && input) {
+    console.log(JSON.stringify(locate(input), null, 2));
+  } else if (command === 'vault' && input && keyFile && output) {
+    const { key, envelope } = seal(output, readFileSync(input, 'utf8'));
+    const receipt = remember(envelope, key);
+    write(keyFile, JSON.stringify(envelope));
+    console.log(JSON.stringify(receipt, null, 2));
+  } else if (command === 'open-local' && input && keyFile) {
+    const data = JSON.parse(readFileSync(input, 'utf8')),
+      envelope = data.envelope ?? data;
+    const { key, receipt } = lookup(envelope);
+    write(keyFile, unseal(envelope, key));
+    console.log(JSON.stringify(receipt, null, 2));
+  } else if (command === 'seal' && input && keyFile && output && title) {
     const { key, envelope } = seal(title, readFileSync(input, 'utf8'));
     write(keyFile, key + '\n');
     write(output, JSON.stringify(envelope));
@@ -75,7 +89,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log('已验证并在本地解密交接文档。');
   } else {
     console.error(
-      'node seal.mjs seal task.md task.key task.json "标题"\\nnode seal.mjs open task.json task.key restored.md',
+      'node seal.mjs vault task.md task.json "标题"\nnode seal.mjs locate SHA256\nnode seal.mjs open-local task.json restored.md\nnode seal.mjs seal task.md task.key task.json "标题"\\nnode seal.mjs open task.json task.key restored.md',
     );
     process.exitCode = 1;
   }

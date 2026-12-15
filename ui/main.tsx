@@ -17,7 +17,23 @@ async function session(action: string, args = {}) {
   return value;
 }
 type Actor = { id: string; expires: number | null; validUntil: number; name: string | null };
-type Status = { actor: Actor | null; ttl: number; registration: boolean; guests: boolean };
+type Status = {
+  updates?: {
+    version: string;
+    enabled: boolean;
+    warning?: string;
+    checkedAt: number | null;
+    nextCheckAt: number | null;
+    failed: boolean;
+    available: boolean;
+    url?: string;
+    latest?: string;
+  };
+  actor: Actor | null;
+  ttl: number;
+  registration: boolean;
+  guests: boolean;
+};
 function App() {
   const [status, setStatus] = useState<Status | null>(null);
   const draft = useRef('');
@@ -280,6 +296,46 @@ function App() {
                 <>
                   <p>支持 Bearer 令牌的 MCP 客户端可使用这个地址</p>
                   <pre>{location.origin}/mcp</pre>
+                  <p>
+                    两端连接同一任务库后，直接说「去 Memory Hub 交接一下工作」或「从 Memory Hub
+                    接手工作」。
+                  </p>
+                  {status.updates && (
+                    <details className="release">
+                      <summary>
+                        自部署版本 v{status.updates.version} ·{' '}
+                        {status.updates.available
+                          ? '有新版本'
+                          : status.updates.enabled
+                            ? '每 30 天检查'
+                            : '检查已关闭'}
+                      </summary>
+                      {status.updates.checkedAt && (
+                        <p>
+                          上次检查 {new Date(status.updates.checkedAt).toLocaleString('zh-CN')}
+                          {status.updates.failed ? '，未能获取最新版本。' : ''}
+                        </p>
+                      )}
+                      {status.updates.nextCheckAt && (
+                        <p>下次检查 {new Date(status.updates.nextCheckAt).toLocaleString('zh-CN')}</p>
+                      )}
+                      {status.updates.available && (
+                        <a href={status.updates.url} rel="noreferrer" target="_blank">
+                          查看 {status.updates.latest} 并下载
+                        </a>
+                      )}
+                      <p>
+                        仅检查，不自动安装。关闭可能错过新模型和客户端的兼容修复。由部署者在服务器上管理。
+                      </p>
+                      <a
+                        href="https://github.com/lightningsoon/memory-hub-backup/blob/main/CONNECT.md"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        更新设置与升级步骤
+                      </a>
+                    </details>
+                  )}
                   <hr />
                   <button
                     className="btn outline"

@@ -1,3 +1,4 @@
+import { taskDiff } from './relay.mjs';
 import { cursor, renderLog, savedLogSQL } from './changes.mjs';
 import { relay } from './relay.mjs';
 import { DatabaseSync } from 'node:sqlite';
@@ -36,6 +37,11 @@ CREATE TABLE IF NOT EXISTS handoff_changes(
 CREATE INDEX IF NOT EXISTS link_log ON handoff_changes(hash,seq);
 CREATE INDEX IF NOT EXISTS saved_log ON handoff_changes(saved,seq);`;
 export const schema = `
+CREATE TABLE IF NOT EXISTS hub_release(
+ id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 1,due BIGINT NOT NULL DEFAULT 0,lease BIGINT NOT NULL DEFAULT 0,
+ checked_at BIGINT NOT NULL DEFAULT 0,latest TEXT,failed INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO hub_release(id) VALUES(1) ON CONFLICT(id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS owners(
  id TEXT PRIMARY KEY, name TEXT UNIQUE, salt TEXT, pass BLOB, recovery TEXT, expires INTEGER,
  CHECK ((name IS NULL AND expires IS NOT NULL) OR (name IS NOT NULL AND expires IS NULL))
@@ -308,9 +314,16 @@ export function library({ dir, ttl = 30 * day, now = Date.now }) {
         sql('DELETE FROM records WHERE owner=? AND project=?').run(owner, key);
         return { removed: key };
       }
-      check(['save_memory', 'backup_memory', 'restore_backup'].includes(action), '不支持此操作。');
-      const content =
-        action === 'backup_memory'
+      check(
+        ['sync_task', 'save_memory', 'backup_memory', 'restore_backup'].includes(action),
+        '不支持此操作。',
+      );
+      const update = action === 'sync_task' ? taskDiff(prev, args) : null;
+      if (update && !update.changed)
+        return { address, version: prev.version, created: prev.created, committed: false };
+      const content = update
+        ? update.content
+        : action === 'backup_memory'
           ? prev.content
           : action === 'restore_backup'
             ? preview().content
@@ -338,10 +351,24 @@ export function library({ dir, ttl = 30 * day, now = Date.now }) {
         created,
         content,
       );
-      return { address, version, created, backupId: version };
+      if (update) {
+        sql('INSERT INTO handoff_changes(saved,version,parent,created,delta) VALUES(?,?,?,?,?)').run(
+          version,
+          version,
+          prev.version === 'new' ? null : prev.version,
+          created,
+          JSON.stringify(update.delta),
+        );
+      }
+      return { address, version, created, backupId: version, ...(update ? { committed: true } : {}) };
     }
   }
   return {
+    releaseQuery: (statement, ...args) =>
+      adapter
+        .prepare(statement)
+        .bind(...args)
+        .first(),
     relay: (body, actor, allow) => relay(adapter, body, actor?.name ? actor.id : null, now, allow),
     db,
     forget: (token) => sql("DELETE FROM credentials WHERE hash=? AND kind='session'").run(digest(token)),

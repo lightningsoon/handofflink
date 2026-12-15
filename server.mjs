@@ -1,3 +1,5 @@
+import { releaseChecks } from './updates.mjs';
+import { remoteTask, taskTools, protocol } from './mcp.mjs';
 import { serveLink } from './link.mjs';
 import { RelayError } from './relay.mjs';
 import { isIP } from 'node:net';
@@ -42,27 +44,21 @@ const tools = [
   },
   annotations: { readOnlyHint: i < 4, destructiveHint: name === 'restore_backup', openWorldHint: false },
 }));
+tools.push(...taskTools());
 async function mcp(hub, actor, { method, id = null, params = {} }) {
   const result = (value) => ({ jsonrpc: '2.0', id, result: value });
-  const meta = { capabilities: { tools: {} }, serverInfo: { name: 'memory-hub', version: '0.7.0' } };
-  if (method === 'initialize')
-    return result({
-      ...meta,
-      protocolVersion: ['2025-11-25', '2025-06-18', '2025-03-26'].includes(params?.protocolVersion)
-        ? params.protocolVersion
-        : '2025-11-25',
-    });
-  if (method === 'server/discover') return result({ ...meta, supportedVersions: ['2026-07-28'] });
-  if (method === 'ping') return result({});
-  if (method === 'tools/list') return result({ tools });
+  const common = protocol(method, params, tools);
+  if (common) return result(common);
   if (method === 'tools/call' && tools.some((t) => t.name === params?.name)) {
     try {
-      const data = await hub.use(actor, params.name, params.arguments || {});
+      const data = await (['resume_task', 'handoff_task'].includes(params.name)
+        ? remoteTask(hub, actor, params.name, params.arguments ?? {})
+        : hub.use(actor, params.name, params.arguments || {}));
       return result({
         content: [{ type: 'text', text: JSON.stringify({ ...data, expiresAt: actor.expires }) }],
       });
     } catch (e) {
-      if (!(e instanceof Problem)) throw e;
+      if (!(e instanceof Problem || e instanceof RelayError)) throw e;
       return result({ isError: true, content: [{ type: 'text', text: e.message }] });
     }
   }
@@ -102,6 +98,7 @@ function throttle() {
 }
 export function start({
   storage,
+  updateOptions,
   trustedProxy,
   authSlots = 2,
   ipBudget = 600,
@@ -121,6 +118,8 @@ export function start({
   )
     throw Error('AUTH_SLOTS and DB_QUEUE_LIMIT must be positive integers.');
   const hub = storage ?? library({ dir, ttl, now });
+  const updates = releaseChecks(hub, updateOptions ?? { enabled: false });
+  const stopUpdates = updates.schedule();
   const rate = throttle();
   let deriving = 0;
   const tick = setInterval(async () => {
@@ -251,7 +250,14 @@ export function start({
         return reply(data);
       }
       const { action } = body;
-      if (action === 'status') return reply({ actor, registration, guests, ttl: hub.ttl });
+      if (action === 'status')
+        return reply({
+          actor,
+          registration,
+          guests,
+          ttl: hub.ttl,
+          updates: actor?.name ? await updates.status() : undefined,
+        });
       rate(ip + ':auth', 30);
       let info;
       if (action === 'guest') {
@@ -291,6 +297,7 @@ export function start({
   });
   server.keepAliveTimeout = 30000;
   server.on('close', () => {
+    stopUpdates();
     clearInterval(tick);
     void hub.close();
   });
@@ -322,6 +329,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     : undefined;
   const { server } = start({
     storage,
+    updateOptions: { enabled: process.env.AUTO_CHECK_UPDATES !== 'false' },
     trustedProxy: process.env.TRUSTED_PROXY_IP,
     authSlots: Number(process.env.AUTH_SLOTS || 2),
     queueLimit: Number(process.env.DB_QUEUE_LIMIT || 512),

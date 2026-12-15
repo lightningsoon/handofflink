@@ -493,3 +493,76 @@
     height: 25px;
   }
 }
+.quick .direct {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 6px;
+  text-align: center;
+  padding: 14px 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+.direct div + div {
+  border-left: 1px solid var(--line);
+}
+.direct div p {
+  font-size: 1.02rem;
+  font-weight: 600;
+}
+.direct small {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--purple);
+  margin-bottom: 5px;
+}
+.direct details {
+  grid-column: 1/-1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.direct summary,
+.release summary {
+  cursor: pointer;
+  color: #5941c2;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.93rem;
+}
+.direct details p,
+.auth .release p {
+  margin: 10px 0;
+  color: #545670;
+  font-size: 0.94rem;
+  line-height: 1.65;
+}
+.direct details a,
+.release a {
+  color: #5437ca;
+  text-decoration: underline;
+}
+.quick .fallback {
+  font-weight: 500;
+  font-size: 0.93rem;
+  margin: 0 auto 12px;
+  color: var(--muted);
+}
+.release {
+  padding-top: 16px;
+}
+.release summary {
+  text-align: left;
+}
+@media (max-width: 620px) {
+  .quick .direct {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+  .direct div + div {
+    border-left: 0;
+  }
+  .direct small {
+    margin-bottom: 0;
+  }
+  .direct div p {
+    font-size: 1rem;
+  }
+}

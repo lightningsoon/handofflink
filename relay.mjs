@@ -49,6 +49,15 @@ function diff(old, b) {
   if (bytes(JSON.stringify(delta)) > 420000) throw new RelayError('增量过大，请分批提交。', 413);
   return { content, delta, changed: content !== old };
 }
+// Authenticated handoffs use the same diff and revision rules as relay links.
+export function taskDiff(prev, args) {
+  const { address, baseVersion, ...body } = args;
+  if (prev.version !== baseVersion) throw conflict();
+  if (prev.version === 'new' && body.envelope !== undefined) return diff(emptySeal, body);
+  if (prev.version === 'new' && body.patch !== undefined)
+    throw new RelayError('首次请提交完整交接文档。');
+  return diff(prev.content, body);
+}
 export async function relay(db, body, owner, now = Date.now, allow = true) {
   const { action, revision } = body || {};
   if (

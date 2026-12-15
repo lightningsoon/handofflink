@@ -250,7 +250,9 @@ function Sheet({
           <h1>
             换个 AI，<em>接着做。</em>
           </h1>
-          <p className="subtitle">创建交接链接，直接粘贴给 AI。</p>
+          <p className="subtitle">
+            {token || done ? '同一个链接，随时继续任务。' : '连接一次，之后直接告诉 AI 你要交接工作。'}
+          </p>
         </section>
         {done ? (
           <div className="pad finished">
@@ -263,48 +265,85 @@ function Sheet({
         ) : (
           <div className="pad">
             {!token ? (
-              <div className="get">
-                <div
-                  className="choices"
-                  role="group"
-                  aria-label="加密方式"
-                  aria-describedby="mode-description"
-                >
-                  <button
-                    className="choice"
-                    disabled={busy}
-                    aria-pressed={!mode}
-                    onClick={() => setMode(false)}
+              <>
+                <section className="direct">
+                  <div>
+                    <small>当前 AI</small>
+                    <p>去 Memory Hub 交接一下工作。</p>
+                  </div>
+                  <div>
+                    <small>下一个 AI</small>
+                    <p>从 Memory Hub 接手工作。</p>
+                  </div>
+                  <details>
+                    <summary>首次连接 AI</summary>
+                    <p>
+                      两个 AI 客户端都要支持
+                      MCP，连接同一个服务，并使用同一份任务库。账号可在「管理账号」生成 API
+                      Key，访客可从「我的任务库」创建访客 Key。凭据只放进客户端的安全设置。
+                    </p>
+                    <p>普通交接选择 Streamable HTTP，地址如下。用 Bearer 认证，服务端能读取正文。</p>
+                    <code>{location.origin}/mcp</code>
+                    <p>
+                      完全加密请在两端使用随包的本地连接器
+                      local-mcp.mjs，并使用同一份本地密钥目录。两种连接默认分开保存。密钥丢失后，账号也无法找回正文。
+                    </p>
+                    <p>
+                      首次交接请确认工具返回版本号。网络、权限或客户端不支持时，可以使用下方的链接方式。
+                    </p>
+                    <a
+                      href="https://github.com/lightningsoon/memory-hub-backup/blob/main/CONNECT.md"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      查看接入步骤与更新设置
+                    </a>
+                  </details>
+                </section>
+                <div className="get">
+                  <h2 className="fallback">也可以用链接交接</h2>
+                  <div
+                    className="choices"
+                    role="group"
+                    aria-label="加密方式"
+                    aria-describedby="mode-description"
                   >
-                    <ShieldCheck />
-                    传输加密
-                  </button>
+                    <button
+                      className="choice"
+                      disabled={busy}
+                      aria-pressed={!mode}
+                      onClick={() => setMode(false)}
+                    >
+                      <ShieldCheck />
+                      传输加密
+                    </button>
+                    <button
+                      className="choice"
+                      disabled={busy}
+                      aria-pressed={mode}
+                      onClick={() => setMode(true)}
+                    >
+                      <LockKeyhole />
+                      完全加密
+                    </button>
+                  </div>
+                  <p id="mode-description" className="modeNote">
+                    {mode
+                      ? '网页只显示标题。密钥丢失后无法找回正文，请单独备份。'
+                      : '服务器和持有链接的人都能查看正文。'}
+                  </p>
                   <button
-                    className="choice"
-                    disabled={busy}
-                    aria-pressed={mode}
-                    onClick={() => setMode(true)}
+                    className="btn primary"
+                    onClick={() => run('create')}
+                    disabled={busy || !enabled}
                   >
-                    <LockKeyhole />
-                    完全加密
+                    <Link2 />
+                    {!enabled ? '临时中转已关闭' : busy ? '正在生成…' : '创建交接链接'}
                   </button>
-                </div>
-                <p id="mode-description" className="modeNote">
-                  {mode
-                    ? '网页只显示标题，正文在本地加密。请单独保管密钥。'
-                    : '服务器和持有链接的人都能查看正文。'}
-                </p>
-                <button
-                  className="btn primary"
-                  onClick={() => run('create')}
-                  disabled={busy || !enabled}
-                >
-                  <Link2 />
-                  {!enabled ? '临时中转已关闭' : busy ? '正在生成…' : '创建交接链接'}
-                </button>
 
-                {localHTTP && <p className="keyhint">当前使用 HTTP，传输未加密。仅供本地测试。</p>}
-              </div>
+                  {localHTTP && <p className="keyhint">当前使用 HTTP，传输未加密。仅供本地测试。</p>}
+                </div>
+              </>
             ) : (
               <>
                 <div className="line heading">
@@ -330,7 +369,9 @@ function Sheet({
                       记录进度，下一个 AI 接着做。
                     </p>
                     {secure && (
-                      <p className="keyhint">本地加解密。后续更新请使用同一份文档密钥，切勿写进链接。</p>
+                      <p className="keyhint">
+                        密钥丢失后无法找回正文。请备份本地密钥目录，对话中只展示标题、指纹和查找命令。
+                      </p>
                     )}
                     <button
                       className="btn primary sendPrompt"

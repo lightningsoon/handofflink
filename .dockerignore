@@ -13,3 +13,6 @@
 !changes.mjs
 !postgres.mjs
 !package-lock.json
+
+!updates.mjs
+!mcp.mjs
