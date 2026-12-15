@@ -1,10 +1,9 @@
 import { createRoot } from 'react-dom/client';
 import { useState, useEffect, useRef } from 'react';
 import Quick from './quick';
-import Hub, { setOwner } from './hub';
 import './globals.css';
 import './quick.css';
-import { X, KeyRound, UserRound, Clock3 } from 'lucide-react';
+import { X, KeyRound } from 'lucide-react';
 
 async function session(action: string, args = {}) {
   const res = await fetch('/api/session', {
@@ -37,7 +36,6 @@ type Status = {
 };
 function App() {
   const [status, setStatus] = useState<Status | null>(null);
-  const draft = useRef('');
   const [mode, setMode] = useState('');
   const [secret, setSecret] = useState('');
   const [note, setNote] = useState('');
@@ -47,24 +45,11 @@ function App() {
   const actor = status?.actor,
     guest = !!actor?.expires;
   const hours = status ? status.ttl / 3600000 : 720;
-  useEffect(() => {
-    function renew(e: Event) {
-      const expires = (e as CustomEvent).detail;
-      setStatus((s) =>
-        s?.actor?.expires && s.actor.expires < expires
-          ? { ...s, actor: { ...s.actor, expires, validUntil: expires } }
-          : s,
-      );
-    }
-    window.addEventListener('renewed', renew);
-    return () => window.removeEventListener('renewed', renew);
-  }, []);
   const expire = actor?.expires
     ? new Date(actor.expires).toLocaleString('zh-CN', { hour12: false })
     : '';
   async function update() {
     const s = await session('status');
-    setOwner(s.actor?.id || '');
     setStatus(s);
   }
   function view(m: string) {
@@ -84,9 +69,7 @@ function App() {
     if (!actor) return;
     const refresh = () => {
       if (Date.now() >= actor.validUntil) {
-        draft.current = '';
         setStatus((s) => s && { ...s, actor: null });
-        setOwner('');
         view('expired');
       }
     };
@@ -98,13 +81,6 @@ function App() {
     };
   }, [actor]);
   async function act(action: string, args = {}) {
-    if (
-      actor &&
-      draft.current &&
-      ['logout', 'destroyGuest', 'register', 'login', 'recover'].includes(action)
-    ) {
-      if (!confirm('修改尚未保存。请先取消并保存，或确认放弃本次编辑。')) return;
-    }
     setBusy(true);
     setError('');
     try {
@@ -131,7 +107,6 @@ function App() {
           '已转入 ' + info.moved.map((x: { to: string }) => x.to).join('、') + '，原访客 Key 已失效。',
         );
       }
-      if (actor && !action.endsWith('_ai')) draft.current = '';
       await update();
     } catch (e) {
       setError((e as Error).message);
@@ -145,7 +120,6 @@ function App() {
         <p>{error || '正在打开记忆库…'}</p>
       </main>
     );
-  const label = guest ? '访客临时库' : actor ? '个人记忆库' : '未登录';
   const authMode = ['login', 'register', 'recover', 'enter'].includes(mode);
   const title: Record<string, string> = {
     login: '登录账号',
@@ -167,40 +141,7 @@ function App() {
         onRegister={!guest && status.registration ? () => view('register') : undefined}
         onManage={() => view('access')}
         username={actor?.name || ''}
-      >
-        <Hub
-          draft={draft.current}
-          onDraft={(v) => {
-            draft.current = v;
-          }}
-          key={actor?.id || 'demo'}
-          label={label}
-          onAccess={() => view('access')}
-          banner={
-            <div className="identity">
-              {guest ? (
-                <>
-                  <Clock3 />
-                  <span>访客库将于 {expire} 到期并清理</span>
-                  <button onClick={() => view('access')}>转入账号</button>
-                </>
-              ) : actor ? (
-                <>
-                  <UserRound />
-                  <span>{actor.name} · 个人记忆库</span>
-                  <button onClick={() => view('access')}>管理 API Key</button>
-                </>
-              ) : (
-                <>
-                  <UserRound />
-                  <span>登录永久保存。临时中转请返回首页。</span>
-                  <button onClick={() => view('access')}>选择保存方式</button>
-                </>
-              )}
-            </div>
-          }
-        />
-      </Quick>
+      />
       <dialog
         ref={box}
         className="auth"
@@ -256,7 +197,7 @@ function App() {
                 <>
                   <p>
                     到期时间为 {expire}
-                    。登录或注册后，你的所有已保存项目及版本将转入账号。同名项目会改名，所有访客凭据立即失效。请先保存当前修改。
+                    。登录或注册后，你的所有已保存项目及版本将转入账号。同名项目会改名，所有访客凭据立即失效。
                   </p>
                   <div className="actions">
                     <button className="btn primary" onClick={() => view('login')}>
@@ -419,7 +360,7 @@ function App() {
                   <hr />
                   <button
                     className="btn outline"
-                    onClick={() => confirm('确认已保存修改并退出？') && act('logout')}
+                    onClick={() => confirm('确认退出登录？') && act('logout')}
                   >
                     退出登录
                   </button>

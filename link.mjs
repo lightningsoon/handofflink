@@ -138,7 +138,7 @@ export async function serveLink(req, invoke) {
       ? secure
         ? '<h2>' + escape(title) + '</h2><p>正文已加密。请让接手 AI 在本地用单独的密钥解密。</p>'
         : '<pre>' + escape(result.content) + '</pre>'
-      : '<h2>等待 AI 写入交接文档</h2>从管理页复制「同步任务」提示词，发给当前 AI。';
+      : '<h2>等待 AI 写入交接文档</h2>将交接提示词发给当前 AI。';
     return html(
       '<p class="time">' +
         (secure ? '完全加密' : '网页可读') +
@@ -158,13 +158,7 @@ export async function serveLink(req, invoke) {
             '</a>'
           : '') +
         '</nav>' +
-        '<footer>每次主动使用保留 30 天。持有链接即可更新、转存或删除。请勿公开。</footer><details><summary>交接规范与读写说明</summary><pre>' +
-        escape(brief) +
-        '</pre><p>' +
-        escape(instructions) +
-        '</p><pre>' +
-        escape(JSON.stringify(example)) +
-        '</pre></details>',
+        '<footer>每次使用续期 30 天。请勿公开链接。<br>AI 接手时用 Accept: application/json 读取交接规范。</footer>',
     );
   } catch (e) {
     const status = e instanceof RelayError ? e.status : 500;

@@ -1,7 +1,7 @@
 // Local stdio-only MCP. The HTTP service never receives plaintext from this process.
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
-import { taskTools, taskArgs, protocol, taskContext } from './mcp.mjs';
+import { taskTools, taskArgs, protocol, taskContext, linkToken } from './mcp.mjs';
 import { seal, unseal, sealedDiff } from './seal.mjs';
 import { lookup, remember } from './vault.mjs';
 import { unpack, prefix } from './handoff.mjs';
@@ -39,6 +39,11 @@ export function encryptedClient(origin, token) {
   }
   return async function call(name, input = {}) {
     const args = taskArgs(name, input, true);
+    if (name === 'lookup_handoff') {
+      // Keep surrounding prompt text (including any private notes) on this device.
+      const id = linkToken(args.prompt, base.origin);
+      return request(name, { prompt: base.origin + '/r?k=' + id });
+    }
     const { address, baseVersion } = args;
     if (name === 'task_activity') return request(name, args);
     const scope = JSON.stringify([base.origin, address]);

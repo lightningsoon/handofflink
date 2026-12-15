@@ -1,7 +1,8 @@
 import { usage } from './usage.mjs';
 import { aiActions, identity } from './agents.mjs';
 import { releaseChecks } from './updates.mjs';
-import { remoteTask, taskTools, protocol } from './mcp.mjs';
+import { remoteTask, taskTools, protocol, linkToken } from './mcp.mjs';
+import { emptySeal, isSealed, titleOf } from './handoff.mjs';
 import { serveLink } from './link.mjs';
 import { RelayError } from './relay.mjs';
 import { isIP } from 'node:net';
@@ -47,12 +48,34 @@ const tools = [
   annotations: { readOnlyHint: i < 4, destructiveHint: name === 'restore_backup', openWorldHint: false },
 }));
 tools.push(...taskTools());
-async function mcp(hub, actor, { method, id = null, params = {} }) {
+
+async function lookup(hub, prompt, origin, web = false) {
+  const token = linkToken(prompt, origin);
+  const { content, revision, expiresAt } = await hub.relay({ action: 'open', token }, null, true);
+  const secure = isSealed(content);
+  const filled = !!content && content !== emptySeal;
+  return {
+    revision,
+    expiresAt,
+    secure,
+    filled,
+    ...(web ? { token } : {}),
+    ...(secure ? (filled ? { title: titleOf(content) } : {}) : { content }),
+  };
+}
+
+async function mcp(hub, actor, { method, id = null, params = {} }, origin) {
   const result = (value) => ({ jsonrpc: '2.0', id, result: value });
   const common = protocol(method, params, tools);
   if (common) return result(common);
   if (method === 'tools/call' && tools.some((t) => t.name === params?.name)) {
     try {
+      if (params.name === 'lookup_handoff') {
+        const args = params.arguments ?? {};
+        if (Object.keys(args).some((k) => k !== 'prompt')) throw new Problem('仅支持 prompt 参数。');
+        const data = await lookup(hub, args.prompt, origin);
+        return result({ content: [{ type: 'text', text: JSON.stringify(data) }] });
+      }
       const data = await (['resume_task', 'handoff_task', 'task_activity'].includes(params.name)
         ? remoteTask(hub, actor, params.name, params.arguments ?? {})
         : hub.use(actor, params.name, params.arguments || {}));
@@ -237,6 +260,16 @@ export function start({
       if (path === '/api/relay') {
         if (h['x-memory-hub'] !== '1') throw new Problem('来源错误。', 403);
         if (body.action === 'create') rate(ip + ':relay', 30);
+        if (body.action === 'lookup') {
+          if (Object.keys(body).some((k) => !['action', 'prompt'].includes(k)))
+            throw new Problem('仅支持提示词或链接。');
+          return reply(await lookup(counters, body.prompt, allowed, true));
+        }
+        if (
+          ['update', 'save'].includes(body.action) ||
+          (body.action === 'create' && body.content !== undefined)
+        )
+          throw new Problem('网页不支持编辑交接文档。', 403);
         return reply(
           await counters.relay(body, body.action === 'claim' ? await hub.identify(token) : null, guests),
         );
@@ -247,8 +280,10 @@ export function start({
         if (path === '/mcp') {
           if (typeof body.method === 'string' && body.method.startsWith('notifications/'))
             return reply(null, 202);
-          return reply(await mcp(counters, actor, body));
+          return reply(await mcp(counters, actor, body, allowed));
         }
+        if (body.action === 'lookup_handoff')
+          return reply(await lookup(counters, body.args?.prompt, allowed));
         return reply({
           ...(await counters.use(actor, body.action, body.args || {})),
           expiresAt: actor.expires,
@@ -258,6 +293,17 @@ export function start({
       const actor = await hub.identify(token);
       if (path === '/api/hub') {
         if (!actor || actor.id !== body.owner) throw new Problem('会话已变化，请刷新页面。', 401);
+        if (
+          ![
+            'list_projects',
+            'read_memory',
+            'list_backups',
+            'preview_backup',
+            'task_activity',
+            'task_history',
+          ].includes(body.action)
+        )
+          throw new Problem('网页不支持编辑交接文档。', 403);
         const data = await counters.use(actor, body.action, body.args || {});
         if (actor.expires) setCookie(token, actor.expires);
         return reply(data);

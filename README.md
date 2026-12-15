@@ -10,7 +10,9 @@
 
 **直接交接**　[首次连接多个 MCP 客户端](CONNECT.md)后，对当前 AI 说「去 Memory Hub 交接一下工作」，再对下一个 AI 说「从 Memory Hub 接手工作」。日常无需复制链接。普通连接和本地加密连接各有独立的默认项目。
 
-**按助手找回进度**　在「管理账号 → 我的 AI」给每个客户端或窗口单独取名、生成 Key。开发、测试、文档助手都能接同一个项目。打开「我的任务库 → 项目 → AI 操作记录」，点名字就能按唯一 ID 查看它的操作，再点「查看当时版本」。也可以说「查一下开发助手上次交接的版本，先给我看，不要覆盖当前进度」。[了解身份与权限](CONNECT.md#按助手查找工作)
+**按助手找回进度**　在「管理账号 → 我的 AI」给每个客户端或窗口单独取名、生成 Key。开发、测试、文档助手都能接同一个项目。通过 MCP 查询时可以说「查一下开发助手上次交接的版本，先给我看，不要覆盖当前进度」。[了解身份与权限](CONNECT.md#按助手查找工作)
+
+**查看仓库**　在首页粘贴复制的交接提示词或链接。服务器只提取本站链接，一次查询一个仓库。网页只读，完全加密时仅展示标题和版本等信息。HTTP 和本地 MCP 均可调用 `lookup_handoff`。每次成功查询续期 30 天，不新增版本。
 
 **链接交接**　同一段带链接的提示词可在不同窗口复用。当前 AI 比较进度并提交变化，接手的 AI 读取最新版本、核对环境后继续。无需手工整理对话，不调用模型 API。可用 Docker 部署在内网。
 
@@ -45,7 +47,7 @@
 ### 保存和复用
 
 - 临时链接指向最新交接文档。创建、主动打开、复制提示词或链接、主动刷新和成功写入后，保留到当次使用起 30 天。后台状态检查不续期。链接预览服务若发出普通 GET，也会触发续期。到期立即拒绝访问，自托管实例启动时及运行期间每分钟清理。
-- 注册或登录后，点「转入个人任务库」永久保存。原链接立即失效，建议在接手完成后操作。再次交接会生成一份独立的临时副本。已加密的内容仍保持加密，密钥仍需自行保管。
+- 注册或登录后，点「转入个人任务库」永久保存。原链接立即失效，建议在接手完成后操作。可用 MCP 的 `list_projects` 和 `resume_task` 找回已转存的项目。已加密的内容仍保持加密，密钥仍需自行保管。
 - 账号项目不因闲置到期。主动删除、磁盘损坏和管理员操作仍会影响数据。请定期备份，文档密钥应独立备份。单条记录上限为 64 KiB，包含加密包编码开销。
 - 拿到链接的人可以读取当前文档或密文、改写、转存和删除。密钥能保护加密正文的机密性和完整性，不能防止链接被撤销。不要把链接放进公开工单、截图和访问日志中。
 
@@ -118,9 +120,9 @@ PORT=8790 PUBLIC_ORIGIN=http://127.0.0.1:8790 node server.mjs
 
 **长期项目**　注册本实例的账号。用户名不区分大小写，密码至少 12 位。把首次注册显示的恢复码与用户名保存到密码管理器。忘记密码时在「登录账号」里选择「忘记密码」。重置密码后原恢复码、会话、账号 API Key 全部失效，并发放新的恢复码。登录同一个服务器即可继续使用自己的记忆库。在其他服务器注册同名账号不会自动迁移数据。
 
-**访客 API**　进入「我的任务库」里的「登录 / 访客」，选择「创建访客 Key」，保存只展示一次的凭据。在管理窗口为每个助手添加独立 Key。另一台设备可用原访客 Key 通过「已有 Key」返回临时库。每个临时库最多存 100 个版本，正文合计不超过 1 MiB。每条正文最多 64 KiB。成功读写、备份或使用访客 Key 重新登录均会续期。到期后正文、历史和凭据一起从在线库删除。在到期前也可主动销毁。服务不能撤回已导出的文件、第三方副本或主机快照。
+**访客 API**　打开首页「首次连接 AI（MCP）→ MCP 设置」，选择「创建访客 Key」，保存只展示一次的凭据。在管理窗口为每个助手添加独立 Key。另一台设备可用原访客 Key 通过「已有 Key」返回临时库。每个临时库最多存 100 个版本，正文合计不超过 1 MiB。每条正文最多 64 KiB。成功读写、备份或使用访客 Key 重新登录均会续期。到期后正文、历史和凭据一起从在线库删除。在到期前也可主动销毁。服务不能撤回已导出的文件、第三方副本或主机快照。
 
-**转入账号**　在访客窗口保存最新编辑，再选择「转入账号」。可以注册，也可以登录已有账号。所有已保存的版本将在同一个事务中转入。同名项目自动加 -guest-1 等后缀，原项目不被覆盖。转入完成后，旧访客 Key 和其他访客会话立即失效。请勿将别人的访客 Key 当成自己的账号使用。
+**转入账号**　在「MCP 设置」选择「登录并转入」或「注册并转入」。所有已保存的版本将在同一个事务中转入。同名项目自动加 -guest-1 等后缀，原项目不被覆盖。转入完成后，旧访客 Key 和其他访客会话立即失效。请勿将别人的访客 Key 当成自己的账号使用。
 
 ### 与 AI 客户端连接
 
@@ -204,7 +206,9 @@ npm test
 
 [Connect your MCP clients once](CONNECT.md#english). Say “Hand off my work to Memory Hub” and then “Resume my work from Memory Hub” in the next window. No daily copy and paste. HTTP and local encryption use separate default projects.
 
-**Find work by assistant.** In account or guest settings, open **我的 AI** (My AI) and issue one named key per client or window. A developer, tester and writer can all work on the same project. Open **我的任务库** → project → **AI 操作记录**. Select a name to filter by stable ID and choose **查看当时版本** to preview a saved version. Or ask “Show the last handoff from the developer assistant without overwriting current work.” [Identity and permissions](CONNECT.md#find-work-by-assistant)
+**Find work by assistant.** In account or guest settings, open **我的 AI** (My AI) and issue one named key per client or window. A developer, tester and writer can all work on the same project. Ask your MCP client “Show the last handoff from the developer assistant without overwriting current work.” [Identity and permissions](CONNECT.md#find-work-by-assistant)
+
+**View a handoff.** Paste the copied prompt or link into the home page. The server extracts one link from this instance. The view is read-only. For encrypted tasks, only the title and metadata are visible. Both HTTP and local MCP clients can call `lookup_handoff`. A successful lookup renews the link for 30 days without creating a revision.
 
 **Link mode.** Reuse one prompt with a link in any chat. Your current assistant compares progress and submits changes. The next assistant reads the latest handoff, checks the environment and continues. You can self-host the service with Docker. Memory Hub makes no model API calls.
 
@@ -241,7 +245,7 @@ The homepage reads `GET /api/usage` on this instance. It shows lifetime counts s
 ### Retention and reuse
 
 - A temporary link points to the latest handoff. Creating or opening it, copying a prompt or link, manually refreshing, or saving successfully starts a new 30-day period. Background status checks do not extend it. A link preview that performs a normal GET can extend it. Expired links stop working immediately. The self-hosted server removes expired records at startup and once a minute while running.
-- After the next assistant has read the handoff, sign in or register and select **转入个人任务库** (Save to my library). This immediately invalidates the original link. Sharing again creates a separate temporary copy. Encrypted documents stay encrypted. Keep their keys separately.
+- After the next assistant has read the handoff, sign in or register and select **转入个人任务库** (Save to my library). This immediately invalidates the original link. Use `list_projects` and `resume_task` over MCP to retrieve the saved project. Encrypted documents stay encrypted. Keep their keys separately.
 - Account records have no inactivity expiry. Deletion, disk failure and administrative changes can still affect them. Back up the database and document keys separately. Each record can contain up to 64 KiB, including encryption and encoding overhead.
 - Anyone with the link can fetch the document or ciphertext, replace it, move it into an account or delete it. Encryption protects the body but cannot prevent revocation. Keep links out of public issues, screenshots and access logs.
 
@@ -327,9 +331,9 @@ Registration is open by default. For a personal instance, create your account an
 
 **Personal library.** Register on the instance you plan to use. Usernames are case-insensitive and passwords require at least 12 characters. Save the username and one-time recovery code in a password manager. To reset a password, select **忘记密码** (Forgot password) on the sign-in form. A reset invalidates the previous recovery code, sessions and personal API key, then issues a new recovery code. Sign in on the same server to retrieve your projects. Using the same username on another instance does not transfer data.
 
-**Guest API.** For an optional guest library, open **我的任务库** (My tasks), select **登录 / 访客** (Sign in / Guest), then **创建访客 Key** (Create guest key). Save the key when shown. Issue a separate named key per assistant. Use the original guest key with **已有 Key** (Existing key) on another device. Each guest library holds up to 100 versions and 1 MiB of content in total, with a 64 KiB limit per entry. Successful reads, writes, backups and guest-key sign-ins extend its lifetime. Expiry removes the online library, history and credentials. You can also destroy it early. Exported files, external copies and host snapshots remain outside the service’s control.
+**Guest API.** For an optional guest library, open **首次连接 AI（MCP）** → **MCP 设置** (MCP settings), then **创建访客 Key** (Create guest key). Save the key when shown. Issue a separate named key per assistant. Use the original guest key with **已有 Key** (Existing key) on another device. Each guest library holds up to 100 versions and 1 MiB of content in total, with a 64 KiB limit per entry. Successful reads, writes, backups and guest-key sign-ins extend its lifetime. Expiry removes the online library, history and credentials. You can also destroy it early. Exported files, external copies and host snapshots remain outside the service’s control.
 
-**Move a guest library into an account.** Save your edits first. Select **转入账号** (Move to account), then register or sign in. All saved versions move in a single transaction. A conflicting name gets a suffix such as `-guest-1`, preserving the existing project. The guest key and all guest sessions stop working immediately. Only transfer libraries you own.
+**Move a guest library into an account.** Open MCP settings and choose **登录并转入** (Sign in and transfer) or **注册并转入** (Register and transfer). All saved versions move in a single transaction. A conflicting name gets a suffix such as `-guest-1`, preserving the existing project. The guest key and all guest sessions stop working immediately. Only transfer libraries you own.
 
 ### Connecting AI clients
 

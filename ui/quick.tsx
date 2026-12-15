@@ -1,7 +1,8 @@
 'use client';
+import Lookup from './hub';
 import Usage from './usage';
 import Changes from './changes';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { emptySeal, isSealed, titleOf, promptFor } from '../handoff.mjs';
 import {
   Copy,
@@ -18,7 +19,6 @@ import {
 } from 'lucide-react';
 
 type Props = {
-  children: ReactNode;
   account: boolean;
   onLogin?: () => void;
   onRegister?: () => void;
@@ -42,7 +42,6 @@ export default function Quick(props: Props) {
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
   }, []);
-  if (route === '#library') return <>{props.children}</>;
   return <Sheet {...props} key={route} initial={route.startsWith('#r=') ? route.slice(3) : ''} />;
 }
 function Sheet({
@@ -100,6 +99,7 @@ function Sheet({
         revision: string;
         expiresAt: number;
         message: string;
+        project?: string;
         content?: string;
         error?: string;
       };
@@ -116,7 +116,7 @@ function Sheet({
         throw Error(data.error || '操作未完成。');
       }
       if (action === 'destroy' || action === 'claim') {
-        setDone(data.message);
+        setDone(data.project ? data.message + ' 可通过 MCP 查询项目 ' + data.project : data.message);
         setToken('');
         setContent('');
         setRevision('');
@@ -189,12 +189,6 @@ function Sheet({
       setManual(text);
     }
   }
-  const library = (
-    <a href="#library" className="ghost">
-      <BookOpen />
-      我的任务库
-    </a>
-  );
   const login = signIn ? (
     <a
       className="btn dark"
@@ -224,7 +218,6 @@ function Sheet({
           <nav>
             {account ? (
               <>
-                {library}
                 {onManage && (
                   <button className="btn dark person" onClick={onManage} title="管理账号">
                     <UserRound />
@@ -261,7 +254,6 @@ function Sheet({
             <a className="btn primary" href="/">
               新建交接
             </a>
-            {account && library}
           </div>
         ) : (
           <div className="pad">
@@ -277,27 +269,20 @@ function Sheet({
                     <p>从 Memory Hub 接手工作。</p>
                   </div>
                   <details>
-                    <summary>首次连接 AI</summary>
-                    <p>
-                      多个支持 MCP 的 AI
-                      可连接同一任务库。访客可从「我的任务库」创建临时库。在管理窗口的「我的
-                      AI」中为每个助手单独命名并生成 Key，填入各自客户端的安全设置。
-                    </p>
-                    <p>普通交接选择 Streamable HTTP，地址如下。用 Bearer 认证，服务端能读取正文。</p>
+                    <summary>首次连接 AI（MCP）</summary>
+                    <p>选择 Streamable HTTP，填入地址和 Bearer Key。</p>
                     <code>{location.origin}/mcp</code>
-                    <p>
-                      完全加密请在各端使用随包的本地连接器
-                      local-mcp.mjs，并使用同一份本地密钥目录。两种连接默认分开保存。密钥丢失后，账号也无法找回正文。
-                    </p>
-                    <p>
-                      首次交接请确认工具返回版本号。网络、权限或客户端不支持时，可以使用下方的链接方式。
-                    </p>
+                    {onManage && (
+                      <button className="ghost" onClick={onManage}>
+                        MCP 设置
+                      </button>
+                    )}
                     <a
                       href="https://github.com/lightningsoon/memory-hub-backup/blob/main/CONNECT.md"
                       target="_blank"
                       rel="noreferrer"
                     >
-                      查看接入步骤与更新设置
+                      接入指南
                     </a>
                   </details>
                 </section>
@@ -344,6 +329,7 @@ function Sheet({
 
                   {localHTTP && <p className="keyhint">当前使用 HTTP，传输未加密。仅供本地测试。</p>}
                 </div>
+                <Lookup />
               </>
             ) : (
               <>
@@ -365,10 +351,7 @@ function Sheet({
                         {copyName}已复制，直接粘贴给 AI 即可。
                       </p>
                     )}
-                    <p className="explain">
-                      {!copyName && '点击下方按钮复制。'}把同一段提示词发给参与交接的 AI，当前 AI
-                      记录进度，下一个 AI 接着做。
-                    </p>
+                    <p className="explain">同一段提示词，先发给当前 AI，再发给接手的 AI。</p>
                     {secure && (
                       <p className="keyhint">
                         密钥丢失后无法找回正文。请备份本地密钥目录，对话中只展示标题、指纹和查找命令。
@@ -389,8 +372,7 @@ function Sheet({
                       </label>
                     )}
                     <details className="prompt">
-                      <summary>查看提示词与链接</summary>
-                      <pre className="memory">{prompt}</pre>
+                      <summary>查看链接</summary>
                       <div className="linkrow">
                         <input
                           ref={input}
@@ -492,7 +474,7 @@ function Sheet({
                 login
               )
             ) : !account ? (
-              library
+              login
             ) : null}
           </div>
         )}
@@ -509,24 +491,6 @@ function Sheet({
             下载自部署版
           </a>
         </footer>
-        <div className="extras">
-          <details className="tips">
-            <summary>交接需要哪些能力？</summary>
-            <p>
-              创建时会自动复制链接和提示词。浏览器不允许自动复制时，请点击「复制链接和提示词」。先发给当前
-              AI，首次写入整份交接文档。之后在任意对话重复使用，每次先比较差异，只更新变化的部分。
-            </p>
-            <p>
-              每个 AI 都需要访问链接。写入方还需能发送 HTTP
-              POST。完全加密要求双方能运行本地密码库，建议通过受保护的本地文件传递密钥。聊天平台和执行环境仍可能看到原文。请只使用获准的工具和网络。
-            </p>
-            <p>
-              持有链接的人可以更新、转存或删除任务，请勿公开。线上请使用 HTTPS。本机 HTTP
-              仅供本地测试，远程 AI 无法直接访问回环地址。账号保存不会备份解密密钥。
-            </p>
-          </details>
-          {!account && !token && library}
-        </div>
         {!token && <Usage />}
       </main>
     </div>
