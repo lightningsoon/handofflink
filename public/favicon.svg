@@ -1,0 +1,6 @@
+<svg viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 26 22 17 39 26Q43 28 39 31L24 40Q22 41 20 40L5 31Q1 28 5 26" fill="#312668"/>
+<path d="M5 18 22 9 39 18Q43 20 39 23L24 32Q22 33 20 32L5 23Q1 20 5 18" fill="#a49aff" stroke="#fff" stroke-width="1.6"/>
+<path d="M5 10 20 2Q22 1 24 2L39 10Q43 12 39 15L24 24Q22 25 20 24L5 15Q1 12 5 10" fill="#6753ed" stroke="#fff" stroke-width="1.6"/>
+<path d="m22 6 2.2 4.4 6.8 2.2-6.8 2.1L22 19l-2.2-4.3-6.8-2.1 6.8-2.2Z" fill="white"/>
+</svg>

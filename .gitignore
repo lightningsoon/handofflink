@@ -1,0 +1,15 @@
+/node_modules/
+/data/
+/archives/
+.env
+*.sqlite*
+*.db*
+*.log
+.DS_Store
+server-backups/
+restored/
+
+*.key
+*.pem
+handoff.json
+restored.md

@@ -1,0 +1,22 @@
+{
+  "name": "memory-hub-backup",
+  "version": "0.6.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.13.0"
+  },
+  "scripts": {
+    "build": "esbuild ui/main.tsx --bundle --jsx=automatic --minify --outfile=public/main.js --legal-comments=eof",
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "backup": "node archive.mjs"
+  },
+  "devDependencies": {
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "lucide-react": "1.31.0",
+    "esbuild": "0.28.0"
+  }
+}

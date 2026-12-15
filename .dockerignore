@@ -1,0 +1,12 @@
+*
+!package.json
+!store.mjs
+!server.mjs
+!archive.mjs
+!public
+!public/**
+!LICENSE
+!THIRD-PARTY-NOTICES.txt
+!relay.mjs
+!link.mjs
+!handoff.mjs
