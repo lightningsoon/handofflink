@@ -42,7 +42,9 @@
 
 把长对话整理为当前决策、已验证结果、位置、阻塞及下一步。单份交接文档最多 64 KiB，超过时按模块拆分，保留一份任务索引。首页展示了从 105 条 AI 回复（55,302 个字符）提取主题、人工整理成 2,287 个字符的交接文档（4,855 字节），再由两个独立客户端验证增量重建和续写的脱敏案例。
 
-首页底部从本实例的 `GET /api/usage` 获取累计数字和近 30 天每日新增。按北京时间统计成功的记忆写入（首次写入及后续内容更新）、交互和注册，启用前的日期为 `null`。链接预览可能触发一次打开。仅保存每日合计，各实例独立计数。升级 PostgreSQL 时需先运行一次自动迁移以创建 `daily_usage` 表。离线账号快照不含历史计数。
+首页的两行轮播展示 100 个虚构标题，支持暂停。服务端通过 `GET /api/usage?view=home` 返回累计数字和近 30 天每日新增。每个新建的临时链接或首次写入的独立项目计作一个记忆库，续写、转存不重复计数。链接预览可能计入交互。按北京时间统计，启用前的日期留空。升级 PostgreSQL 时运行一次自动迁移创建 `daily_libraries`，新指标从升级时开始累计。离线账号快照不含统计。
+
+默认仅显示实例的真实统计。演示站可设置 `HOMEPAGE_SAMPLE_END=YYYY-MM-DD`，以指定日期为最后一天加入 30 天示例数据（128 个库、356 次交互、2 位用户），页面标记「含示例数据」。示例不会写入数据库，也不会改变 `GET /api/usage` 的实际计数。清空设置并重启即可关闭。接入、交接能力和统计口径见实例的 `/guide`。
 
 ### 保存和复用
 
@@ -120,7 +122,7 @@ PORT=8790 PUBLIC_ORIGIN=http://127.0.0.1:8790 node server.mjs
 
 **长期项目**　注册本实例的账号。用户名不区分大小写，密码至少 12 位。把首次注册显示的恢复码与用户名保存到密码管理器。忘记密码时在「登录账号」里选择「忘记密码」。重置密码后原恢复码、会话、账号 API Key 全部失效，并发放新的恢复码。登录同一个服务器即可继续使用自己的记忆库。在其他服务器注册同名账号不会自动迁移数据。
 
-**访客 API**　打开首页「首次连接 AI（MCP）→ MCP 设置」，选择「创建访客 Key」，保存只展示一次的凭据。在管理窗口为每个助手添加独立 Key。另一台设备可用原访客 Key 通过「已有 Key」返回临时库。每个临时库最多存 100 个版本，正文合计不超过 1 MiB。每条正文最多 64 KiB。成功读写、备份或使用访客 Key 重新登录均会续期。到期后正文、历史和凭据一起从在线库删除。在到期前也可主动销毁。服务不能撤回已导出的文件、第三方副本或主机快照。
+**访客 API**　打开首页「接入与使用指南 → MCP 设置」，选择「创建访客 Key」，保存只展示一次的凭据。在管理窗口为每个助手添加独立 Key。另一台设备可用原访客 Key 通过「已有 Key」返回临时库。每个临时库最多存 100 个版本，正文合计不超过 1 MiB。每条正文最多 64 KiB。成功读写、备份或使用访客 Key 重新登录均会续期。到期后正文、历史和凭据一起从在线库删除。在到期前也可主动销毁。服务不能撤回已导出的文件、第三方副本或主机快照。
 
 **转入账号**　在「MCP 设置」选择「登录并转入」或「注册并转入」。所有已保存的版本将在同一个事务中转入。同名项目自动加 -guest-1 等后缀，原项目不被覆盖。转入完成后，旧访客 Key 和其他访客会话立即失效。请勿将别人的访客 Key 当成自己的账号使用。
 
@@ -240,7 +242,9 @@ Use HTTPS for either mode in production. Use HTTP on loopback only for local tes
 
 Summarize decisions, evidence, locations, blockers and next steps. Each handoff is limited to 64 KiB. Split large projects into modules with an index. The homepage case study uses a de-identified topic index from 105 AI replies (55,302 characters) and curated conclusions. The handoff contains 2,287 characters (4,855 bytes). Two independent clients verified replay and continued editing.
 
-The homepage reads `GET /api/usage` on this instance. It shows lifetime counts since activation and 30 daily values in UTC+8 for memory writes (initial content and updates), successful interactions and registrations. Earlier dates are `null`. Link previews can count as opens. Each installation keeps its own per-day totals. Run PostgreSQL auto-migration once on upgrade to create `daily_usage`. Account-only snapshots omit the counters.
+The homepage rotates 100 fictional titles. `GET /api/usage?view=home` supplies totals and 30 daily increments in UTC+8. A new temporary link or first write to a new project counts as one library. Revisions and transfers do not increase the library count. Link previews can count as interactions. Run PostgreSQL auto-migration once on upgrade to create `daily_libraries`. The library count starts on upgrade. Account snapshots omit counters.
+
+Self-hosted instances default to measured data only. Optionally set `HOMEPAGE_SAMPLE_END=YYYY-MM-DD` to add 30 days of labeled sample history ending on that date (128 libraries, 356 interactions and 2 registrations). It never changes stored data or the raw `GET /api/usage` counters. Clear the setting and restart to disable. See `/guide` for setup, handoff requirements and metrics.
 
 ### Retention and reuse
 
@@ -331,7 +335,7 @@ Registration is open by default. For a personal instance, create your account an
 
 **Personal library.** Register on the instance you plan to use. Usernames are case-insensitive and passwords require at least 12 characters. Save the username and one-time recovery code in a password manager. To reset a password, select **忘记密码** (Forgot password) on the sign-in form. A reset invalidates the previous recovery code, sessions and personal API key, then issues a new recovery code. Sign in on the same server to retrieve your projects. Using the same username on another instance does not transfer data.
 
-**Guest API.** For an optional guest library, open **首次连接 AI（MCP）** → **MCP 设置** (MCP settings), then **创建访客 Key** (Create guest key). Save the key when shown. Issue a separate named key per assistant. Use the original guest key with **已有 Key** (Existing key) on another device. Each guest library holds up to 100 versions and 1 MiB of content in total, with a 64 KiB limit per entry. Successful reads, writes, backups and guest-key sign-ins extend its lifetime. Expiry removes the online library, history and credentials. You can also destroy it early. Exported files, external copies and host snapshots remain outside the service’s control.
+**Guest API.** For an optional guest library, open **接入与使用指南** → **MCP 设置** (MCP settings), then **创建访客 Key** (Create guest key). Save the key when shown. Issue a separate named key per assistant. Use the original guest key with **已有 Key** (Existing key) on another device. Each guest library holds up to 100 versions and 1 MiB of content in total, with a 64 KiB limit per entry. Successful reads, writes, backups and guest-key sign-ins extend its lifetime. Expiry removes the online library, history and credentials. You can also destroy it early. Exported files, external copies and host snapshots remain outside the service’s control.
 
 **Move a guest library into an account.** Open MCP settings and choose **登录并转入** (Sign in and transfer) or **注册并转入** (Register and transfer). All saved versions move in a single transaction. A conflicting name gets a suffix such as `-guest-1`, preserving the existing project. The guest key and all guest sessions stop working immediately. Only transfer libraries you own.
 

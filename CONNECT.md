@@ -8,7 +8,7 @@
 
 先启动自己的 [服务](README.md#自行部署)。所有客户端各配置一次，以后不必创建链接或复制提示词。在当前窗口说「去 Memory Hub 交接一下工作」，在新窗口说「从 Memory Hub 接手工作，先告诉我下一步」。多项目时，在各个窗口说同一个项目代号，例如 `player`。未指定代号时，普通连接使用 `handoff`，本地加密连接使用 `handoff-private`。它们与网页临时链接分开保存。
 
-1. 注册后打开右上角账号，在「我的 AI」为每个客户端添加一个名称并分别保存 Key。免注册可选「首次连接 AI（MCP）→ MCP 设置 → 创建访客 Key」。访客也能在「管理账号」中添加 AI。各客户端使用同一实例、同一任务库、同一种连接。个人 Key 默认有效期 90 天，重新生成会撤销旧 Key。访客 Key 按实例设置续期，默认 30 天。凭据可读写整个任务库，只放到受信任客户端的安全设置里。
+1. 注册后打开右上角账号，在「我的 AI」为每个客户端添加一个名称并分别保存 Key。免注册可选「接入与使用指南 → MCP 设置 → 创建访客 Key」。访客也能在「管理账号」中添加 AI。各客户端使用同一实例、同一任务库、同一种连接。个人 Key 默认有效期 90 天，重新生成会撤销旧 Key。访客 Key 按实例设置续期，默认 30 天。凭据可读写整个任务库，只放到受信任客户端的安全设置里。
 2. 选择下方一种连接方式。客户端必须支持相应的 MCP 传输和工具调用。没有 MCP 的客户端仍可使用网页链接模式。只支持 OAuth 的客户端无法直接使用 Bearer 连接。
 3. 让客户端刷新工具列表，确认能看到 `resume_task`、`handoff_task` 和 `task_activity`。用虚构任务验证。让 A 记录「时长改成 3 分钟，提示音不变」。让 B 复述这两项，再改成 4 分钟交接，让 A 接手核对。以版本号、改动历史和实际读回为准。客户端仍可能要求你批准工具调用。
 
@@ -100,7 +100,7 @@ docker compose -f compose.postgres.yaml exec -T api node updates.mjs off
 
 Run a [self-hosted instance](README.md#quick-start). Configure each MCP client once against the same library and transport. In the first chat, say “Hand off my work to Memory Hub.” In the second, say “Resume my work from Memory Hub and tell me the next step.” For multiple projects, specify the same project slug in all chats. The default is `handoff` for HTTP or `handoff-private` for local encryption. Link-based handoffs remain separate.
 
-Use account settings or create a guest library under **首次连接 AI（MCP）** → **MCP 设置**. Open **我的 AI** and issue a named key for each client. A personal key lasts 90 days by default. Creating a replacement revokes the old key. Guest keys renew on use, by default for 30 days. Keys grant read and write access to the library. Store credentials only in trusted client settings. Refresh tools and check for `resume_task` and `handoff_task`. The client may request approval. Use a fictional task to test that each client can read the other’s latest version.
+Use account settings or create a guest library under **接入与使用指南** → **MCP 设置**. Open **我的 AI** and issue a named key for each client. A personal key lasts 90 days by default. Creating a replacement revokes the old key. Guest keys renew on use, by default for 30 days. Keys grant read and write access to the library. Store credentials only in trusted client settings. Refresh tools and check for `resume_task` and `handoff_task`. The client may request approval. Use a fictional task to test that each client can read the other’s latest version.
 
 - **Streamable HTTP** uses the instance HTTPS origin plus `/mcp` with `Authorization: Bearer <API_KEY>`. The server can read content and change history. OAuth-only clients cannot directly use this setup.
 - **Local encryption** uses Node.js 24.13+ in the 24.x series, stdio and the absolute path to `local-mcp.mjs` from the release. See the JSON example above. Set the child process environment securely. `MEMORY_HUB_URL` is your HTTPS origin without a trailing slash. `MEMORY_HUB_KEY` is the library credential. `MEMORY_HUB_KEY_DIR` defaults to `~/.memory-hub/keys`. The model sees plaintext. The server receives a public title, metadata and encrypted content. The local connector also supports `task_activity` and `lookup_handoff`. It extracts the link locally before lookup.

@@ -1,4 +1,4 @@
-import { usageSchema } from './usage.mjs';
+import { usageSchema, recordUsage } from './usage.mjs';
 import {
   agentSchema,
   aiActions,
@@ -517,6 +517,7 @@ export async function postgres({
         ...r,
         expires: r.expires ? Number(r.expires) : null,
       })),
+    recordUsage: (...args) => recordUsage(adapter, ...args),
     daily: async (statement, ...args) =>
       (await adapter.batch([adapter.prepare(statement).bind(...args)]))[0].results,
     releaseQuery: (statement, ...args) =>

@@ -8,6 +8,7 @@ services:
     ports:
       - "127.0.0.1:${PORT:-8787}:8787"
     environment:
+      HOMEPAGE_SAMPLE_END: "${HOMEPAGE_SAMPLE_END:-}"
       AUTO_CHECK_UPDATES: ${AUTO_CHECK_UPDATES:-true}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:8787}
       GUEST_TTL_HOURS: ${GUEST_TTL_HOURS:-720}

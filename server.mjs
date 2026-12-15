@@ -1,4 +1,4 @@
-import { usage } from './usage.mjs';
+import { usage, homepageUsage } from './usage.mjs';
 import { aiActions, identity } from './agents.mjs';
 import { releaseChecks } from './updates.mjs';
 import { remoteTask, taskTools, protocol, linkToken } from './mcp.mjs';
@@ -137,6 +137,7 @@ export function start({
   ttl,
   now,
   origin,
+  sampleEnd = '',
   registration = true,
   guests = true,
 }) {
@@ -165,6 +166,7 @@ export function start({
   const cookie = secure ? '__Host-mhub' : 'mhub';
   const files = {
     '/': ['index.html', 'text/html; charset=utf-8'],
+    '/guide': ['index.html', 'text/html; charset=utf-8'],
     '/main.js': ['main.js', 'text/javascript'],
     '/main.css': ['main.css', 'text/css'],
     '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
@@ -226,7 +228,8 @@ export function start({
       if (path === '/api/usage') {
         if (req.method !== 'GET') return reply({ error: 'GET required' }, 405);
         rate(ip, ipBudget);
-        return reply(await counters.summary());
+        const summary = await counters.summary();
+        return reply(req.url === '/api/usage?view=home' ? homepageUsage(summary, sampleEnd) : summary);
       }
       if (path === '/r') {
         rate(ip, ipBudget);
@@ -397,6 +400,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     dir: DATA_DIR,
     ttl: Number(GUEST_TTL_HOURS) * 3600000,
     origin,
+    sampleEnd: process.env.HOMEPAGE_SAMPLE_END,
     registration: ALLOW_REGISTRATION !== 'false',
     guests: ALLOW_GUESTS !== 'false',
   });

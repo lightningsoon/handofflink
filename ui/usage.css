@@ -1,107 +1,17 @@
 .quick .below {
-  margin: 18px 0 48px;
-  text-align: left;
+  margin: 20px 0 0;
   color: var(--ink);
   font-size: 14px;
-}
-.below .example,
-.below .trends {
+  background: #ffffffed;
   border: 1px solid var(--line);
-  background: #ffffffdc;
-  border-radius: 18px;
-  padding: 18px 22px;
+  border-radius: 20px;
+  overflow: hidden;
 }
-.below .example summary,
 .below .trendhead,
-.below .trendhead strong,
-.below .caseflow,
-.below .trendrange {
+.below .trendhead strong {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-.below .example summary {
-  cursor: pointer;
-  flex-wrap: wrap;
-  font-size: 15px;
-  line-height: 1.5;
-}
-.below .example summary::-webkit-details-marker {
-  display: none;
-}
-.below .example summary > svg {
-  margin-left: auto;
-  flex: none;
-  transition: transform 0.2s;
-  color: var(--purple);
-}
-.below .example[open] summary > svg {
-  transform: rotate(180deg);
-}
-.below .case-tag {
-  color: #5943c2;
-  background: #f0edff;
-  font-size: 12px;
-  font-weight: 600;
-  flex: none;
-  padding: 3px 8px;
-  border-radius: 6px;
-}
-.below .casebody {
-  line-height: 1.8;
-  color: #464864;
-}
-.below .casebody p {
-  margin: 12px 0;
-  font-size: 14px;
-  line-height: 1.8;
-}
-.below .casebody blockquote {
-  padding: 12px 17px;
-  background: #f6f5ff;
-  border-left: 3px solid #9283e3;
-  margin: 16px 0;
-}
-.below .casebody blockquote p {
-  margin: 4px 0;
-}
-.below .caseflow {
-  width: 100%;
-  justify-content: space-between;
-  margin: 8px 0 2px;
-  padding: 14px clamp(6px, 3vw, 34px);
-  border-radius: 12px;
-  background: #f6f5ff;
-  color: #636381;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 400;
-}
-.below .caseflow b {
-  display: block;
-  color: #513bbd;
-  font-size: clamp(14px, 3.6vw, 21px);
-  font-variant-numeric: tabular-nums;
-}
-.below .caselead {
-  font-size: 14px;
-  font-weight: 400;
-  color: #464864;
-  line-height: 1.75;
-}
-.below .caseflow > span {
-  flex: 1;
-  white-space: nowrap;
-}
-.below .caseflow > span:last-child {
-  flex: 0.8;
-}
-.below .caseflow svg {
-  width: 16px;
-  flex: none;
-}
-.below .trends {
-  margin-top: 14px;
+  gap: 8px;
 }
 .below .trendhead {
   justify-content: space-between;
@@ -112,84 +22,167 @@
   font-size: 16px;
   color: var(--ink);
 }
-.below .trendhead svg {
+.below .trendhead strong svg {
   color: var(--purple);
 }
-.below .trendgrid {
+.below .title-count,
+.below .sample-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #5740be;
+  background: #f1efff;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+.below .sample-label {
+  color: #88501f;
+  background: #fff1dd;
+}
+.memories {
+  padding: 12px 0 19px;
+}
+.memories .trendhead {
+  padding: 0 22px 9px;
+}
+.memories .icon svg {
+  width: 17px;
+}
+.marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 7% 93%, transparent);
+}
+.marquee .lane {
+  display: flex;
+  width: max-content;
+  animation: title-scroll 235s linear infinite;
+}
+.marquee .lane + .lane {
+  margin-top: 10px;
+  animation-direction: reverse;
+  animation-duration: 260s;
+  animation-delay: -15s;
+}
+.lane ul {
+  display: flex;
+  list-style: none;
+  gap: 10px;
+  padding: 0 10px 0 0;
+  margin: 0;
+}
+.marquee .lane li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #414360;
+  font-weight: 500;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: #f8f8fe;
+  border: 1px solid #e9e9f6;
+  white-space: nowrap;
+}
+.lane li svg {
+  color: #7056dc;
+  fill: #eeeaff;
+}
+.lane li:nth-child(3n + 2) svg {
+  color: #137f83;
+  fill: #dcf5f0;
+}
+.lane li:nth-child(3n + 3) svg {
+  color: #b97527;
+  fill: #fff0d9;
+}
+.marquee.paused .lane {
+  animation-play-state: paused;
+}
+@media (hover: hover) {
+  .marquee:hover .lane {
+    animation-play-state: paused;
+  }
+}
+@keyframes title-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.trends {
+  border-top: 1px solid var(--line);
+  padding: 19px 23px 14px;
+}
+.trendgrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  margin: 20px 0 10px;
+  gap: 26px;
+  margin: 18px 0 0;
 }
-.below .trenditem,
-.below .trendrange,
-.below .trends details,
-.below .casebody small {
-  color: var(--muted);
-  font-size: 13px;
+.trenditem {
+  color: #5f627c;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.below .trenditem b {
+.trenditem b {
   display: block;
-  line-height: 1.45;
-  font-size: clamp(18px, 4vw, 27px);
-  overflow-wrap: anywhere;
+  font-size: clamp(22px, 4vw, 30px);
   color: var(--ink);
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
-.below .trenditem svg {
+.trenditem svg {
   display: block;
   width: 100%;
-  height: 58px;
-  margin: 8px 0;
-  touch-action: pan-y;
+  height: 54px;
+  margin: 6px 0;
   cursor: crosshair;
+  touch-action: pan-y;
 }
-.below .trenditem small {
+.trenditem small {
   font-size: 12px;
   white-space: pre-wrap;
 }
-.below .trendrange {
-  font-size: 12px;
-  white-space: nowrap;
-}
-.below .trendrange input {
-  appearance: auto;
-  accent-color: #7763d5;
-  padding: 0;
-  border: none;
-  height: 14px;
-  min-width: 0;
-  flex: 1;
-  cursor: pointer;
-}
-.below .trends details {
-  margin-top: 12px;
-  font-size: 12px;
-}
-.below .trends summary {
-  cursor: pointer;
+.trends .how-counted {
+  display: block;
+  margin: 6px 0 0 auto;
   width: fit-content;
+  font-size: 12px;
+  color: #63509e;
+}
+.trends .how-counted:hover {
+  text-decoration: underline;
 }
 @media (max-width: 550px) {
-  .below .example,
-  .below .trends {
-    padding: 15px 13px;
+  .trends {
+    padding: 16px 14px 12px;
   }
-  .below .trendgrid {
-    gap: 10px;
+  .memories .trendhead {
+    padding-inline: 14px;
   }
-  .below .example summary {
-    font-size: 14px;
-    gap: 6px;
+  .trendgrid {
+    gap: 12px;
   }
-  .below .caseflow {
+  .trenditem,
+  .below .trendhead,
+  .trenditem small {
     font-size: 12px;
+  }
+  .below .trendhead strong {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .trenditem svg {
+    height: 39px;
+  }
+  .marquee .lane li {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .trends .trendhead {
+    align-items: start;
+    flex-direction: column;
     gap: 4px;
   }
-  .below .trenditem svg {
-    height: 40px;
-  }
-  .below .trenditem small {
-    font-size: 11px;
+  .trendgrid {
+    gap: 8px;
   }
 }

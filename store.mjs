@@ -1,4 +1,4 @@
-import { usageSchema } from './usage.mjs';
+import { usageSchema, recordUsage } from './usage.mjs';
 import {
   agentSchema,
   aiActions,
@@ -430,6 +430,7 @@ export function library({ dir, ttl = 30 * day, now = Date.now }) {
       sql(clientList)
         .all(id)
         .map((r) => ({ ...r, expires: r.expires ? Number(r.expires) : null })),
+    recordUsage: (...args) => recordUsage(adapter, ...args),
     daily: async (statement, ...args) =>
       adapter
         .prepare(statement)

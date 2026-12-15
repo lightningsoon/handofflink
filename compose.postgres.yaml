@@ -29,6 +29,7 @@ services:
     ports:
       - "127.0.0.1:18880-18883:8787"
     environment:
+      HOMEPAGE_SAMPLE_END: "${HOMEPAGE_SAMPLE_END:-}"
       AUTO_CHECK_UPDATES: ${AUTO_CHECK_UPDATES:-true}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:8787}
       DATABASE_URL: postgresql://memoryhub:${PG_PASSWORD}@db:5432/memoryhub

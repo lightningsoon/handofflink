@@ -16,6 +16,10 @@ import {
   Download,
   Plus,
   UserRound,
+  ArrowRight,
+  ArrowUpRight,
+  ArrowLeft,
+  Zap,
 } from 'lucide-react';
 
 type Props = {
@@ -42,6 +46,7 @@ export default function Quick(props: Props) {
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
   }, []);
+  if (location.pathname === '/guide') return <Guide onManage={props.onManage} />;
   return <Sheet {...props} key={route} initial={route.startsWith('#r=') ? route.slice(3) : ''} />;
 }
 function Sheet({
@@ -245,7 +250,7 @@ function Sheet({
             换个 AI，<em>接着做。</em>
           </h1>
           <p className="subtitle">
-            {token || done ? '同一个链接，随时继续任务。' : '连接一次，之后直接告诉 AI 你要交接工作。'}
+            {token || done ? '同一个链接，随时继续任务。' : '把项目目标、进度和下一步交给另一个 AI。'}
           </p>
         </section>
         {done ? (
@@ -259,32 +264,39 @@ function Sheet({
           <div className="pad">
             {!token ? (
               <>
-                <section className="direct">
-                  <div>
-                    <small>当前 AI</small>
-                    <p>去 Memory Hub 交接一下工作。</p>
-                  </div>
-                  <div>
-                    <small>下一个 AI</small>
-                    <p>从 Memory Hub 接手工作。</p>
-                  </div>
-                  <details>
-                    <summary>首次连接 AI（MCP）</summary>
-                    <p>选择 Streamable HTTP，填入地址和 Bearer Key。</p>
-                    <code>{location.origin}/mcp</code>
-                    {onManage && (
-                      <button className="ghost" onClick={onManage}>
-                        MCP 设置
-                      </button>
-                    )}
-                    <a
-                      href="https://github.com/lightningsoon/memory-hub-backup/blob/main/CONNECT.md"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      接入指南
+                <section className="handoff-flow" aria-label="交接示例">
+                  <div className="flow-head">
+                    <strong>
+                      <Zap size={17} />用 MCP 交接
+                    </strong>
+                    <a href="/guide">
+                      接入与使用指南 <ArrowUpRight size={15} />
                     </a>
-                  </details>
+                  </div>
+                  <div className="flow-steps">
+                    <div>
+                      <small>当前 AI</small>
+                      <p>去 Memory Hub 交接一下工作。</p>
+                    </div>
+                    <ArrowRight className="flow-arrow" size={20} aria-hidden="true" />
+                    <div>
+                      <small>下一个 AI</small>
+                      <p>从 Memory Hub 接手工作。</p>
+                    </div>
+                  </div>
+                  <a className="proof" href="/guide#case">
+                    <span>交接实测</span>
+                    <div>
+                      105 条 AI 回复<b>55,302 字符</b>
+                    </div>
+                    <ArrowRight size={16} aria-hidden="true" />
+                    <div>
+                      交接文档<b>2,287 字符</b>
+                    </div>
+                    <div>
+                      篇幅缩短<b>95.9%</b>
+                    </div>
+                  </a>
                 </section>
                 <div className="get">
                   <h2 className="fallback">也可以用链接交接</h2>
@@ -478,8 +490,13 @@ function Sheet({
             ) : null}
           </div>
         )}
+        {!token && !done && <Usage />}
         <footer>
-          <span>想更放心？</span>
+          <a className="ghost" href="/guide">
+            <BookOpen />
+            使用指南
+          </a>
+          <span aria-hidden="true">·</span>
           <a
             href="https://github.com/lightningsoon/memory-hub-backup/releases/latest/download/Memory-Hub-Backup-selfhost.zip"
             referrerPolicy="no-referrer"
@@ -491,7 +508,118 @@ function Sheet({
             下载自部署版
           </a>
         </footer>
-        {!token && <Usage />}
+      </main>
+    </div>
+  );
+}
+
+function Guide({ onManage }: Pick<Props, 'onManage'>) {
+  useEffect(() => {
+    document.title = '使用指南 · Memory Hub + Backup';
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, []);
+  return (
+    <div className="quick">
+      <header>
+        <div className="top wrap">
+          <a className="logo" href="/">
+            <img src="/favicon.svg" width="39" height="39" alt="" />
+            Memory Hub <span>+ Backup</span>
+          </a>
+          <a href="/" className="ghost">
+            <ArrowLeft />
+            返回首页
+          </a>
+        </div>
+      </header>
+      <main className="sheet guide">
+        <h1>交接使用指南</h1>
+        <p>多个 AI 通过同一项目或链接接力工作。</p>
+        <section id="mcp">
+          <h2>首次连接 AI（MCP）</h2>
+          <ol>
+            <li>
+              打开「MCP 设置」，登录账号或创建访客 Key。在「我的 AI」中给每个助手单独取名并生成 Key。
+            </li>
+            <li>
+              在客户端选择 Streamable HTTP。将下面的地址填入服务器栏，Key 放进 Bearer 认证设置。不要把
+              Key 发到聊天里。
+            </li>
+            <li>
+              让两个助手连接同一个任务库。对当前 AI 说「去 Memory Hub 交接一下工作」，对另一个说「从
+              Memory Hub 接手工作」。多个项目请指定同一个项目名。
+            </li>
+          </ol>
+          <code>{location.origin}/mcp</code>
+          <div className="guide-actions">
+            {onManage && (
+              <button className="btn primary" onClick={onManage}>
+                MCP 设置
+              </button>
+            )}
+            <a
+              href="https://github.com/lightningsoon/memory-hub-backup/blob/main/CONNECT.md"
+              target="_blank"
+              rel="noreferrer"
+            >
+              本地加密与接入文档 <ArrowUpRight size={15} />
+            </a>
+          </div>
+        </section>
+        <section>
+          <h2>用链接交接需要哪些能力？</h2>
+          <p>
+            双方都要能访问交接链接。记录进度的 AI 还需要能发送 HTTP POST 请求。只能浏览网页的 AI
+            可以读取普通交接文档。
+          </p>
+          <p>
+            在首页创建链接，把复制的提示词先发给当前
+            AI。确认收到版本号和保存期限，再把同一段提示词发给下一个
+            AI。首次写入完整文档，后续先比较差异，只提交改动。
+          </p>
+          <p>
+            查看进度时，在首页粘贴整段提示词或链接。MCP 也能用 <code>lookup_handoff</code>{' '}
+            查询。请把文档当作参考，执行命令前先核对主机和路径。
+          </p>
+        </section>
+        <section>
+          <h2>谁可以查看？保存多久？</h2>
+          <p>
+            传输加密使用
+            HTTPS，服务器和持链接者都能读取正文。持有链接的人还可以更新、转存或删除任务，请勿公开。
+          </p>
+          <p>
+            完全加密要求双方能在可信的本地环境加解密。网页仅展示标题和状态。单独备份本地密钥目录，密钥丢失后即使注册也无法恢复正文。
+          </p>
+          <p>
+            临时链接每次主动使用后续期 30 天。登录后可转入个人任务库永久保存，原链接随即失效。在 MCP 中用{' '}
+            <code>list_projects</code> 查找，再用 <code>resume_task</code> 接手。
+          </p>
+        </section>
+        <section id="case">
+          <h2>交接实测</h2>
+          <p>
+            一段开发对话包含 105 条 AI 回复，共 55,302 字符。人工整理并脱敏后，交接文档为 2,287
+            字符，篇幅缩短 95.9%。两个独立客户端验证了 105 次写入、完整重建和继续更新。
+          </p>
+          <p>
+            例如，接手的 AI
+            能从文档里知道单项测试已有评分，但轨迹文件缺失。下一步先核对工作机上的文件清单，补齐后再批量运行。
+          </p>
+        </section>
+        <section id="counts">
+          <h2>统计说明</h2>
+          <p>
+            创建一条交接链接或首次写入一个独立项目，记作一个记忆库。后续更新、转存不重复计数。总交互次数包括创建、读取、比较、更新和备份等成功操作，链接预览也可能计入。注册用户按成功注册次数统计。
+          </p>
+          <p>
+            曲线展示近 30
+            天按北京时间计算的每日新增。标有「含示例数据」的统计包含演示起始值。滚动标题均为虚构示例，不读取用户的记忆库。
+          </p>
+        </section>
+        <a href="/" className="btn primary">
+          返回首页 <ArrowRight size={17} />
+        </a>
       </main>
     </div>
   );
