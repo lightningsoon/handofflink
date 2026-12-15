@@ -1,4 +1,13 @@
-import { emptySeal, unpack, isSealed, brief, protocol, cryptoSpec } from './handoff.mjs';
+import {
+  patchProtocol,
+  sealedProtocol,
+  emptySeal,
+  unpack,
+  isSealed,
+  brief,
+  protocol,
+  cryptoSpec,
+} from './handoff.mjs';
 // The same URL serves readable HTML, a JSON representation and revision-checked writes.
 import { RelayError } from './relay.mjs';
 const headers = {
@@ -60,29 +69,38 @@ export async function serveLink(req, invoke) {
       } catch {
         throw new RelayError('需要 JSON 格式的 revision 和 content。');
       }
-      if (!body || Object.keys(body).some((k) => !['content', 'revision', 'envelope'].includes(k)))
+      if (
+        !body ||
+        Object.keys(body).some(
+          (k) => !['op', 'content', 'patch', 'encryptedPatch', 'revision', 'envelope'].includes(k),
+        )
+      )
         throw new RelayError('不得提交密钥或额外字段。');
-      const result = await invoke({
-        action: 'save',
-        token,
-        revision: body?.revision,
-        ...(body?.envelope !== undefined ? { envelope: body.envelope } : {}),
-        ...(body?.content !== undefined ? { content: body.content } : {}),
+      const { op = 'update', ...fields } = body;
+      if (!['diff', 'update'].includes(op)) throw new RelayError('仅支持 diff 或 update。');
+      const result = await invoke({ ...fields, action: op, token });
+      return json({
+        ...result,
+        message:
+          (result.committed ? '已更新。' : result.changed ? '差异预览，未提交。' : '没有变更。') +
+          result.message,
       });
-      return json({ ...result, message: '已更新。' + result.message });
     }
     if (req.method !== 'GET') throw new RelayError('仅支持 GET 和 POST。', 405);
+    if (url.searchParams.get('history') === '1')
+      return json(
+        await invoke({
+          action: 'history',
+          token,
+          before: url.searchParams.has('before') ? Number(url.searchParams.get('before')) : undefined,
+        }),
+      );
     const result = await invoke({ action: 'open', token });
     const secure = isSealed(result.content);
     const envelope = unpack(result.content);
     const filled = Boolean(result.content && result.content !== emptySeal);
     const title = secure ? envelope?.title || '加密任务' : '交接文档';
-    const instructions =
-      protocol +
-      ' ' +
-      (secure
-        ? '仅在可信的本地环境加解密，不要上传密钥、正文或敏感标题。' + cryptoSpec
-        : 'content 为完整 Markdown 交接文档。');
+    const instructions = protocol + ' ' + (secure ? sealedProtocol + cryptoSpec : patchProtocol);
     const example = secure
       ? { revision: result.revision, envelope: { title: '项目交接', iv: '…', box: '…' } }
       : { revision: result.revision, content: '完整 Markdown 交接文档' };
@@ -111,7 +129,7 @@ export async function serveLink(req, invoke) {
       ? secure
         ? '<h2>' + escape(title) + '</h2><p>正文已加密。请让接手 AI 在本地用单独的密钥解密。</p>'
         : '<pre>' + escape(result.content) + '</pre>'
-      : '<h2>等待 AI 写入交接文档</h2>从管理页复制「交出任务」提示词，发给当前 AI。';
+      : '<h2>等待 AI 写入交接文档</h2>从管理页复制「同步任务」提示词，发给当前 AI。';
     return html(
       '<p class="time">' +
         (secure ? '完全加密' : '网页可读') +

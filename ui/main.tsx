@@ -137,7 +137,14 @@ function App() {
   };
   return (
     <>
-      <Quick account={!!actor?.name} enabled={status.guests} onLogin={() => view('access')}>
+      <Quick
+        account={!!actor?.name}
+        enabled={status.guests}
+        onLogin={() => view(guest ? 'access' : 'login')}
+        onRegister={!guest && status.registration ? () => view('register') : undefined}
+        onManage={() => view('access')}
+        username={actor?.name || ''}
+      >
         <Hub
           draft={draft.current}
           onDraft={(v) => {

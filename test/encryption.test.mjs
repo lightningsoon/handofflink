@@ -100,13 +100,14 @@ test('encrypted relay rejects downgrades, shows title, exports and archives only
   const repeat = await hub.relay({ action: 'create', secure: true, content: row.content });
   assert.equal(unseal(unpack(repeat.content), key), sample);
 });
-test('both prompts include the URL, verified work, environment and clear roles', () => {
+test('one prompt covers sync, environment and conflict handling', () => {
   const url = 'https://example.invalid/r?k=test';
   for (const secure of [false, true]) {
-    const a = promptFor('send', url, secure),
-      b = promptFor('receive', url, secure);
+    const a = promptFor(url, secure),
+      b = promptFor(url, secure);
     for (const text of [url, '目标', '主机', '工作目录', '进度', '未完成', '验收', 'POST'])
       assert(a.includes(text));
+    assert(a === b && a.includes('diff') && a.includes('update'));
     assert(b.includes(url) && b.includes('接手') && b.includes('GET'));
     assert.equal(a.includes('AES-256-GCM'), secure);
   }

@@ -1,5 +1,6 @@
+import { difference, edit, validateText } from './changes.mjs';
 // Optional local-only tool. No network, no keys in arguments or standard output.
-import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
+import { createHash, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { prefix, unpack } from './handoff.mjs';
@@ -19,7 +20,25 @@ export function seal(title, markdown, key = randomBytes(32)) {
     throw Error('Invalid title or encrypted document too long');
   return { key: key.toString('base64url'), envelope };
 }
+const sha = (body) => createHash('sha256').update(body).digest('hex');
+export function sealedDiff(envelope, key, text) {
+  validateText(text);
+  const previous = unseal(envelope, key);
+  if (previous === text) return null;
+  const patch = difference(previous, text);
+  const data = JSON.stringify({ base: sha(previous), patch });
+  return seal(envelope.title, data, Buffer.from(key, 'base64url')).envelope;
+}
 export function unseal(envelope, key) {
+  let text = openPart(envelope, key);
+  for (const part of envelope.patches || []) {
+    const { base, patch } = JSON.parse(openPart(part, key));
+    if (base !== sha(text)) throw Error('加密增量基线不一致。');
+    text = edit(text, patch).text;
+  }
+  return text;
+}
+function openPart(envelope, key) {
   if (!unpack(prefix + JSON.stringify(envelope)) || !/^[\w-]{43}$/.test(key))
     throw Error('Invalid envelope or key');
   const { iv, box, title } = envelope;
@@ -43,6 +62,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     write(keyFile, key + '\n');
     write(output, JSON.stringify(envelope));
     console.log('已在本地生成单独的密钥文件。仅提交加密包，密钥请另行保管。');
+  } else if (command === 'diff' && input && keyFile && output && title) {
+    const data = JSON.parse(readFileSync(input, 'utf8'));
+    const key = readFileSync(keyFile, 'utf8').trim();
+    const updated = readFileSync(title, 'utf8');
+    const encryptedPatch = sealedDiff(data.envelope ?? data, key, updated);
+    if (encryptedPatch) write(output, JSON.stringify(encryptedPatch));
+    console.log(encryptedPatch ? '已生成加密增量。' : '内容未变化。');
   } else if (command === 'open' && input && keyFile && output) {
     const data = JSON.parse(readFileSync(input, 'utf8'));
     write(output, unseal(data.envelope ?? data, readFileSync(keyFile, 'utf8').trim()));

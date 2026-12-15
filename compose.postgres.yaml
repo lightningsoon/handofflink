@@ -1,0 +1,42 @@
+name: memory-hub-pg
+services:
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    environment:
+      POSTGRES_DB: memoryhub
+      POSTGRES_USER: memoryhub
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a random hex string}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U memoryhub -d memoryhub"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-alpine}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      replicas: 4
+    ports:
+      - "127.0.0.1:18880-18883:8787"
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:8787}
+      DATABASE_URL: postgresql://memoryhub:${PG_PASSWORD}@db:5432/memoryhub
+      PG_POOL_SIZE: ${PG_POOL_SIZE:-12}
+      DB_QUEUE_LIMIT: ${DB_QUEUE_LIMIT:-3072}
+      TRUSTED_PROXY_IP: ${TRUSTED_PROXY_IP:-}
+      AUTH_SLOTS: ${AUTH_SLOTS:-2}
+      ALLOW_GUESTS: ${ALLOW_GUESTS:-true}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+      GUEST_TTL_HOURS: ${GUEST_TTL_HOURS:-720}
+volumes:
+  pgdata:

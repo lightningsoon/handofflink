@@ -1,0 +1,14 @@
+ARG NODE_IMAGE=node:24-alpine
+FROM ${NODE_IMAGE}
+WORKDIR /app
+ENV HOST=0.0.0.0 PORT=8787 DATA_DIR=/app/data
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-fund --no-audit && npm cache clean --force
+COPY postgres.mjs changes.mjs handoff.mjs link.mjs relay.mjs store.mjs server.mjs archive.mjs package.json LICENSE THIRD-PARTY-NOTICES.txt ./
+COPY public/ ./public/
+
+USER node
+
+EXPOSE 8787
+HEALTHCHECK --interval=30s --timeout=4s --start-period=5s CMD node -e "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1))"
+CMD ["node","server.mjs"]

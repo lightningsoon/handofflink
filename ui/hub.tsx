@@ -1,4 +1,5 @@
 'use client';
+import Changes from './changes';
 import { isSealed, titleOf, unpack } from '../handoff.mjs';
 import { useEffect, useState, useRef } from 'react';
 import {
@@ -498,6 +499,9 @@ export default function Hub({
                   </button>
                 )}
               </>
+            )}
+            {active.startsWith('relay-') && (
+              <Changes key={active} project={active} owner={currentOwner} />
             )}
           </article>
         </section>

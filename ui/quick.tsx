@@ -1,4 +1,5 @@
 'use client';
+import Changes from './changes';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { emptySeal, isSealed, titleOf, promptFor } from '../handoff.mjs';
 import {
@@ -19,6 +20,9 @@ type Props = {
   children: ReactNode;
   account: boolean;
   onLogin?: () => void;
+  onRegister?: () => void;
+  onManage?: () => void;
+  username?: string;
   signIn?: string;
   enabled?: boolean;
   download?: boolean;
@@ -43,6 +47,9 @@ export default function Quick(props: Props) {
 function Sheet({
   account,
   onLogin,
+  onRegister,
+  onManage,
+  username,
   signIn,
   enabled = true,
   download,
@@ -64,10 +71,10 @@ function Sheet({
   const url = token ? location.origin + '/r?k=' + token : '';
   const [mode, setMode] = useState(true);
   const [manual, setManual] = useState('');
-  const [role, setRole] = useState('send');
+
   const secure = revision ? isSealed(content) : mode;
   const filled = !!content && content !== emptySeal;
-  const prompt = promptFor(role, url, secure);
+  const prompt = promptFor(url, secure);
   async function run(action: string, copy = false) {
     const quiet = action === 'peek';
     if (lock.current) return;
@@ -121,7 +128,6 @@ function Sheet({
         history.replaceState(null, '', '/#r=' + data.token);
       }
       if (data.content !== undefined) {
-        if (!filled && data.content && data.content !== emptySeal) setRole('receive');
         setContent(data.content);
       }
       if (!quiet || revision !== data.revision)
@@ -193,7 +199,7 @@ function Sheet({
   ) : (
     <button className="btn dark" onClick={onLogin}>
       <UserRound />
-      登录 / 注册
+      登录
     </button>
   );
   return (
@@ -204,7 +210,28 @@ function Sheet({
             <img src="/favicon.svg" width="39" height="39" alt="" />
             Memory Hub <span>+ Backup</span>
           </a>
-          <nav>{account ? library : login}</nav>
+          <nav>
+            {account ? (
+              <>
+                {library}
+                {onManage && (
+                  <button className="btn dark person" onClick={onManage} title="管理账号">
+                    <UserRound />
+                    {username}
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                {onRegister && (
+                  <button className="ghost" onClick={onRegister}>
+                    注册
+                  </button>
+                )}
+                {login}
+              </>
+            )}
+          </nav>
         </div>
       </header>
       <main className="sheet">
@@ -213,7 +240,7 @@ function Sheet({
           <h1>
             换个 AI，<em>接着做。</em>
           </h1>
-          <p className="subtitle">让当前 AI 写好交接文档，下一个 AI 从进度中继续。</p>
+          <p className="subtitle">同一段提示词，比较进度、提交变化、接着做。</p>
         </section>
         {done ? (
           <div className="pad finished">
@@ -271,7 +298,7 @@ function Sheet({
                 <div className="line heading">
                   <strong>
                     <Link2 />
-                    {secure ? '完全加密' : '网页可读'} · {filled ? '已交接' : '等待写入'}
+                    {secure ? '完全加密' : '网页可读'} · {filled ? '已同步' : '等待写入'}
                   </strong>
                   <a className="ghost" href="/">
                     <Plus />
@@ -280,42 +307,19 @@ function Sheet({
                 </div>
                 {revision && (
                   <>
-                    <div className="stages">
-                      {['send', 'receive'].map((r, i) => (
-                        <button
-                          key={r}
-                          aria-pressed={role === r}
-                          onClick={() => {
-                            setRole(r);
-                            setCopyName('');
-                            setManual('');
-                          }}
-                        >
-                          {i + 1}　{i ? '接手任务' : '交出任务'}
-                        </button>
-                      ))}
-                    </div>
                     <p className="explain">
-                      {role === 'send'
-                        ? '发给当前 AI，让它整理背景、目标、操作位置、进度和待办。'
-                        : filled
-                          ? '发给下一个 AI，让它先核对工作环境，再继续完成任务。'
-                          : '还没有交接文档，请先让当前 AI 写入。'}
+                      把同一段提示词发给任意一个 AI。它会先比较进度，有变化才更新，没有新进展就接手。
                     </p>
                     {secure && (
-                      <p className="keyhint">
-                        {role === 'send'
-                          ? '需要 AI 能运行可信的本地加密工具。标题请勿包含敏感信息。'
-                          : '请单独提供本地密钥文件的位置。密钥丢失后，网站无法找回正文。'}
-                      </p>
+                      <p className="keyhint">本地加解密。后续更新请使用同一份文档密钥，切勿写进链接。</p>
                     )}
                     <button
                       className="btn primary sendPrompt"
-                      disabled={busy || (!filled && role === 'receive')}
-                      onClick={() => copyLink(prompt, role === 'send' ? '交出提示词' : '接手提示词')}
+                      disabled={busy}
+                      onClick={() => copyLink(prompt, '同步提示词')}
                     >
                       <Copy />
-                      {role === 'send' ? '复制交出提示词' : '复制接手提示词'} · 含链接
+                      复制同步提示词 · 含链接
                     </button>
                     {copyName && (
                       <p className="copied" role="status">
@@ -363,6 +367,7 @@ function Sheet({
                     {filled && (
                       <pre className="memory">{secure ? '🔒 ' + titleOf(content) : content}</pre>
                     )}
+                    {filled && <Changes key={revision} token={token} />}
                     <div role="status" className="receipt">
                       <Clock3 />
                       <span>
@@ -425,11 +430,11 @@ function Sheet({
         <details className="tips">
           <summary>交接需要哪些能力？</summary>
           <p>
-            把「交出任务」提示词发给第一个 AI。文档写入后，把「接手任务」提示词发给第二个
-            AI。你可以随时打开链接查看交接状态。
+            将「同步提示词」发给当前
+            AI，首次写入整份交接文档。之后在任意对话重复使用，每次先比较差异，只更新变化的部分。
           </p>
           <p>
-            两个 AI 都需要访问链接。交出方还需能发送 HTTP
+            两个 AI 都需要访问链接。写入方还需能发送 HTTP
             POST。完全加密要求双方能运行本地密码库，建议通过受保护的本地文件传递密钥。聊天平台和执行环境仍可能看到原文。请只使用获准的工具和网络。
           </p>
           <p>

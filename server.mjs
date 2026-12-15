@@ -1,6 +1,6 @@
 import { serveLink } from './link.mjs';
 import { RelayError } from './relay.mjs';
-import { createHash } from 'node:crypto';
+import { isIP } from 'node:net';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -42,9 +42,9 @@ const tools = [
   },
   annotations: { readOnlyHint: i < 4, destructiveHint: name === 'restore_backup', openWorldHint: false },
 }));
-function mcp(hub, actor, { method, id = null, params = {} }) {
+async function mcp(hub, actor, { method, id = null, params = {} }) {
   const result = (value) => ({ jsonrpc: '2.0', id, result: value });
-  const meta = { capabilities: { tools: {} }, serverInfo: { name: 'memory-hub', version: '0.6.0' } };
+  const meta = { capabilities: { tools: {} }, serverInfo: { name: 'memory-hub', version: '0.7.0' } };
   if (method === 'initialize')
     return result({
       ...meta,
@@ -57,7 +57,7 @@ function mcp(hub, actor, { method, id = null, params = {} }) {
   if (method === 'tools/list') return result({ tools });
   if (method === 'tools/call' && tools.some((t) => t.name === params?.name)) {
     try {
-      const data = hub.use(actor, params.name, params.arguments || {});
+      const data = await hub.use(actor, params.name, params.arguments || {});
       return result({
         content: [{ type: 'text', text: JSON.stringify({ ...data, expiresAt: actor.expires }) }],
       });
@@ -84,24 +84,48 @@ async function json(req) {
 }
 function throttle() {
   const limits = new Map();
+  let sweepAt = 0;
   return (id, max) => {
     const t = Date.now();
-    if (limits.size > 10000) for (const [k, v] of limits) if (v.until < t) limits.delete(k);
+    if (t >= sweepAt) {
+      sweepAt = t + 10000;
+      for (const [k, v] of limits) if (v.until < t) limits.delete(k);
+    }
     let entry = limits.get(id);
     if (!entry || entry.until < t) {
+      if (!entry && limits.size >= 200000) throw new Problem('服务繁忙，请稍后重试。', 503);
       entry = { count: 0, until: t + 60000 };
       limits.set(id, entry);
     }
     if (++entry.count > max) throw new Problem('请求频繁，请稍后再试。', 429);
   };
 }
-export function start({ dir, ttl, now, origin, registration = true, guests = true }) {
-  const hub = library({ dir, ttl, now });
+export function start({
+  storage,
+  trustedProxy,
+  authSlots = 2,
+  ipBudget = 600,
+  queueLimit = 512,
+  dir,
+  ttl,
+  now,
+  origin,
+  registration = true,
+  guests = true,
+}) {
+  if (
+    !Number.isSafeInteger(authSlots) ||
+    authSlots < 1 ||
+    !Number.isSafeInteger(queueLimit) ||
+    queueLimit < 1
+  )
+    throw Error('AUTH_SLOTS and DB_QUEUE_LIMIT must be positive integers.');
+  const hub = storage ?? library({ dir, ttl, now });
   const rate = throttle();
   let deriving = 0;
-  const tick = setInterval(() => {
+  const tick = setInterval(async () => {
     try {
-      hub.clean();
+      await hub.clean();
     } catch (e) {
       console.error('Cleanup failed', e.code || e.name);
     }
@@ -115,6 +139,12 @@ export function start({ dir, ttl, now, origin, registration = true, guests = tru
     '/main.css': ['main.css', 'text/css'],
     '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
   };
+  const assets = new Map(
+    Object.entries(files).map(([path, [name, type]]) => [
+      path,
+      { file: readFileSync(new URL('public/' + name, import.meta.url)), type },
+    ]),
+  );
   const server = createServer(async (req, res) => {
     const path = req.url.split('?')[0];
     const h = req.headers;
@@ -142,14 +172,29 @@ export function start({ dir, ttl, now, origin, registration = true, guests = tru
     }
     try {
       if (req.method === 'GET' && Object.hasOwn(files, path)) {
-        const [name, type] = files[path];
-        const file = readFileSync(new URL('public/' + name, import.meta.url));
+        const { file, type } = assets.get(path);
         res.writeHead(200, { 'Content-Type': type });
         res.end(file);
         return;
       }
+      const real = h['x-real-ip'];
+      const ip =
+        trustedProxy &&
+        req.socket.remoteAddress === trustedProxy &&
+        typeof real === 'string' &&
+        isIP(real)
+          ? real
+          : req.socket.remoteAddress;
+      if (path === '/healthz') {
+        await hub.healthy?.();
+        return reply({ ok: true });
+      }
+      if (hub.queued?.() >= queueLimit) {
+        res.setHeader('Retry-After', '1');
+        return reply({ error: '服务繁忙，请稍后重试。' }, 503);
+      }
       if (path === '/r') {
-        rate(req.socket.remoteAddress, 600);
+        rate(ip, ipBudget);
         const base = origin || 'http://127.0.0.1:' + server.address().port;
         const incoming = new Request(base + req.url, {
           method: req.method,
@@ -161,7 +206,7 @@ export function start({ dir, ttl, now, origin, registration = true, guests = tru
         res.end(Buffer.from(await response.arrayBuffer()));
         return;
       }
-      if (path === '/healthz') return reply({ ok: true });
+
       if (!['/api/session', '/api/hub', '/api/relay', '/mcp'].includes(path))
         throw new Problem('Not found', 404);
       if (req.method !== 'POST') throw new Problem('POST required', 405);
@@ -170,8 +215,7 @@ export function start({ dir, ttl, now, origin, registration = true, guests = tru
         throw new Problem('来源不匹配，请检查 PUBLIC_ORIGIN。', 403);
       if (!/^application\/json\b/i.test(h['content-type'] || ''))
         throw new Problem('JSON required', 415);
-      const ip = req.socket.remoteAddress;
-      rate(ip, 600);
+      rate(ip, ipBudget);
       const bearer = h.authorization?.match(/^Bearer ([a-zA-Z0-9_-]+)$/i)?.[1];
       const token = h.cookie
         ?.split(/;\s*/)
@@ -181,23 +225,28 @@ export function start({ dir, ttl, now, origin, registration = true, guests = tru
       if (path === '/api/relay') {
         if (h['x-memory-hub'] !== '1') throw new Problem('来源错误。', 403);
         if (body.action === 'create') rate(ip + ':relay', 30);
-        return reply(await hub.relay(body, hub.identify(token), guests));
+        return reply(
+          await hub.relay(body, body.action === 'claim' ? await hub.identify(token) : null, guests),
+        );
       }
       if (path === '/mcp' || h.authorization) {
-        const actor = hub.identify(bearer, 'key');
+        const actor = await hub.identify(bearer, 'key');
         if (!actor || path === '/api/session') throw new Problem('Key 已过期、失效或无权访问。', 401);
         if (path === '/mcp') {
           if (typeof body.method === 'string' && body.method.startsWith('notifications/'))
             return reply(null, 202);
-          return reply(mcp(hub, actor, body));
+          return reply(await mcp(hub, actor, body));
         }
-        return reply({ ...hub.use(actor, body.action, body.args || {}), expiresAt: actor.expires });
+        return reply({
+          ...(await hub.use(actor, body.action, body.args || {})),
+          expiresAt: actor.expires,
+        });
       }
       if (h['x-memory-hub'] !== '1') throw new Problem('请使用本站页面。', 403);
-      const actor = hub.identify(token);
+      const actor = await hub.identify(token);
       if (path === '/api/hub') {
         if (!actor || actor.id !== body.owner) throw new Problem('会话已变化，请刷新页面。', 401);
-        const data = hub.use(actor, body.action, body.args || {});
+        const data = await hub.use(actor, body.action, body.args || {});
         if (actor.expires) setCookie(token, actor.expires);
         return reply(data);
       }
@@ -208,11 +257,11 @@ export function start({ dir, ttl, now, origin, registration = true, guests = tru
       if (action === 'guest') {
         if (!guests) throw new Problem('此实例已关闭访客注册。', 403);
         rate(ip + ':guest', 8);
-        info = hub.guest();
-      } else if (action === 'enter') info = hub.enter(body.key);
+        info = await hub.guest();
+      } else if (action === 'enter') info = await hub.enter(body.key);
       else if (['register', 'login', 'recover'].includes(action)) {
         if (action === 'register' && !registration) throw new Problem('此实例已关闭注册。', 403);
-        if (deriving >= 2) throw new Problem('请稍后重试。', 429);
+        if (deriving >= authSlots) throw new Problem('请稍后重试。', 429);
         deriving++;
         try {
           info = await hub.account(action, body, token);
@@ -220,27 +269,30 @@ export function start({ dir, ttl, now, origin, registration = true, guests = tru
           deriving--;
         }
       } else if (['logout', 'destroyGuest', 'generate', 'revoke'].includes(action)) {
-        info = hub.manage(action, body, token);
+        info = await hub.manage(action, body, token);
         if (['logout', 'destroyGuest'].includes(action)) setCookie('', 0);
       } else throw new Problem('未知操作。');
       if (info.cookie) {
-        if (actor)
-          hub.db
-            .prepare("DELETE FROM credentials WHERE owner=? AND kind='session' AND hash=?")
-            .run(actor.id, createHash('sha256').update(token).digest('hex'));
+        if (actor) await hub.forget(token);
         setCookie(info.cookie, info.until);
         delete info.cookie;
       }
       reply(info);
     } catch (e) {
+      if (
+        ['53300', '57014', '57P01', 'ECONNREFUSED', 'ECONNRESET'].includes(e.code) ||
+        e.message === 'timeout exceeded when trying to connect'
+      )
+        return reply({ error: '数据库暂不可用。' }, 503);
       if (e instanceof RelayError || e instanceof Problem) return reply({ error: e.message }, e.status);
       console.error('Server request failed', e.code || e.name);
       reply({ error: '暂时无法处理请求。' }, 500);
     }
   });
+  server.keepAliveTimeout = 30000;
   server.on('close', () => {
     clearInterval(tick);
-    hub.db.close();
+    void hub.close();
   });
   return { server, hub };
 }
@@ -259,7 +311,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const origin = new URL(PUBLIC_ORIGIN || 'http://127.0.0.1:' + PORT).origin;
   if (!/^https:\/\//.test(origin) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin))
     throw Error('线上部署需要 HTTPS PUBLIC_ORIGIN');
+  const storage = process.env.DATABASE_URL
+    ? await (
+        await import('./postgres.mjs')
+      ).postgres({
+        url: process.env.DATABASE_URL,
+        ttl: Number(GUEST_TTL_HOURS) * 3600000,
+        migrate: process.env.PG_AUTO_MIGRATE !== 'false',
+      })
+    : undefined;
   const { server } = start({
+    storage,
+    trustedProxy: process.env.TRUSTED_PROXY_IP,
+    authSlots: Number(process.env.AUTH_SLOTS || 2),
+    queueLimit: Number(process.env.DB_QUEUE_LIMIT || 512),
     dir: DATA_DIR,
     ttl: Number(GUEST_TTL_HOURS) * 3600000,
     origin,

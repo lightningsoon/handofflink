@@ -4,11 +4,11 @@
 
 ## 简体中文
 
-[快速部署](#自行部署) · [公司内网部署](#公司内网部署) · [备份与恢复](#防止丢失记忆)
+[快速部署](#自行部署) · [多实例部署与压测](SCALE.md) · [公司内网部署](#公司内网部署) · [备份与恢复](#防止丢失记忆)
 
 **换个 AI，接着做。**
 
-把当前 AI 的任务交给另一个 AI。两段提示词共用一个临时链接，第一段指导当前 AI 生成交接文档，第二段指导接手的 AI 核对环境并继续。无需手工整理对话，不调用模型 API。可用 Docker 部署在内网。
+把当前 AI 的任务交给另一个 AI。同一段带链接的提示词可在不同窗口复用。当前 AI 比较进度并提交变化，接手的 AI 读取最新版本、核对环境后继续。无需手工整理对话，不调用模型 API。可用 Docker 部署在内网。
 
 [下载自托管版](https://github.com/lightningsoon/memory-hub-backup/releases/latest/download/Memory-Hub-Backup-selfhost.zip) · [所有版本与校验文件](https://github.com/lightningsoon/memory-hub-backup/releases) · [安全说明](SECURITY.md)
 
@@ -17,8 +17,8 @@
 ### 完成一次交接
 
 1. 选择隐私模式，点「创建任务交接」。无需注册或输入正文。
-2. 把「复制交出提示词」的内容发给当前 AI。提示词包含链接。核对 AI 的保存回执，在网页刷新查看状态。
-3. 把「复制接手提示词」的内容发给下一个 AI。完全加密时，通过独立渠道让接手端取得密钥，例如指定受保护的本地密钥文件。
+2. 点「复制同步提示词 · 含链接」，发给当前 AI。首次建立完整交接文档，之后先预览差异，再提交增量。核对回执中的版本和到期时间。
+3. 把同一段提示词发给下一个 AI。没有新进展时直接接手，不增加版本。完全加密时请单独提供受保护的本地密钥文件位置。
 4. 接手 AI 先核实目标、工作环境和下一步。环境不符时先澄清。交接信息不授予主机、仓库或业务系统的操作权限。
 
 交接模板涵盖背景、目标、用户纠正、已完成事项、验证情况、主机、容器、工作目录、仓库分支、文件、阻塞、待办、第一步及验收方式。AI 无法确认的信息应明确标记。提示词不能保证模型遵守要求，重要信息请复核。
@@ -52,7 +52,7 @@ node seal.mjs open handoff.json task.key restored.md
 
 ### HTTP 协议
 
-对同一个完整地址发送 GET。默认返回 HTML。设置 `Accept: application/json` 可读取 secure、status、revision、expiresAt、message、模板及示例。只按用户授权向同一地址发送 POST，请求头使用 `Content-Type: application/json`。以下为两种互斥的请求格式。
+对同一个完整地址发送 GET。默认返回 HTML。设置 `Accept: application/json` 可读取 secure、status、revision、expiresAt、message、模板及示例。只按用户授权向同一地址发送 POST，请求头使用 `Content-Type: application/json`。首次写入按模式选择以下一种格式。省略 op 默认执行 update。
 
 ```json
 {"revision":"当前版本号","content":"完整 Markdown 文档"}
@@ -61,6 +61,18 @@ node seal.mjs open handoff.json task.key restored.md
 ```json
 {"revision":"当前版本号","envelope":{"title":"公开短标题","iv":"随机 IV","box":"密文及认证标签"}}
 ```
+
+#### 差异预览和提交
+
+假设原文中有一处「5 分钟」，可以用以下请求预览修改。确认后保持版本和补丁不变，把 `op` 改成 `update` 再提交。
+
+```json
+{"op":"diff","revision":"当前版本号","patch":[{"before":"5 分钟","after":"3 分钟"}]}
+```
+
+- `diff` 不写版本。每次最多 64 项，按顺序替换唯一匹配的原文。空 before 表示追加，空 after 表示删除。可用 at 指定从零起算的 Unicode 码点位置。结果不变时不新增提交。
+- 服务端保留最新文档供快速读取，另外按父版本记录每次变更。链接后加 `&history=1` 查看最近 12 条，用 `&before=最小序号` 继续翻页。转入账号时一并保留。历史可能包含已删改的文字。
+- 完全加密时在本地运行 `node seal.mjs diff latest.json task.key patch.json next.md`。输入为最新 GET 结果和新正文。将生成的 JSON 对象放进 `encryptedPatch` 字段，依次执行 diff 和 update。没有变化时工具不生成文件。服务端只能预检密文格式、版本及大小，无法核对明文差异。密文链最多容纳 64 个增量，受总计 64 KiB 限制，达到上限时用完整加密包建立新的起点并妥善保存对应密钥。
 
 完全加密使用 AES-256-GCM。每份交接生成 32 字节随机密钥。每次加密使用新的 12 字节 IV。附加认证数据 AAD 是标题的 UTF-8 字节，box 是密文拼接 16 字节认证标签。iv、box 和独立密钥使用无填充 base64url。409 表示版本冲突，须重读再合并。410 表示链接已失效。只有收到成功响应才可告知用户已上传，回执包含临时保存截止时间。
 
@@ -127,11 +139,11 @@ curl -fsS http://127.0.0.1:8787/api/hub \
 | PORT | 8787 | 本机端口。更改后同步更新 PUBLIC_ORIGIN |
 | NODE_IMAGE | node:24-alpine | Docker 构建基础镜像，可改用可访问的可信镜像源 |
 
-对外部署时在同机使用 HTTPS 反向代理，设置 PUBLIC_ORIGIN 为实际 HTTPS 域名，代理到 127.0.0.1:8787。保留 Authorization 头，不在日志保存凭据、Cookie 和请求体。服务不信任客户端转发的 IP 头，代理后的用户共用服务端限流，建议在网关另设分用户和分 IP 的配额。服务按单进程单实例设计，未做公网大规模压力测试或独立安全审计。上线前请核实存储、访问控制、备份和合规需求。
+对外部署时在同机使用 HTTPS 反向代理，设置 PUBLIC_ORIGIN 为实际 HTTPS 域名，代理到 127.0.0.1:8787。保留 Authorization 头，不在日志保存凭据、Cookie 和请求体。默认忽略转发的 IP 头。多用户服务可使用 [PostgreSQL 和多实例方案](SCALE.md)。自托管版在首页提供独立注册与登录。私有预览使用平台账号，访问权限由站点设置管理。
 
 ### 防止丢失记忆
 
-账号绑定可帮助用户换设备登录。数据库仍需单独备份。管理员可在运行期间执行下列操作。
+账号绑定可帮助用户换设备登录。数据库仍需单独备份。以下仅适用于 SQLite。管理员可在运行期间执行下列操作。
 
 ```sh
 # 直接运行
@@ -160,7 +172,7 @@ npm run build
 npm test
 ```
 
-前端在 ui/，生成文件在 public/。请同时提交源文件和重建后的静态资源。服务端入口为 server.mjs，存储实现为 store.mjs。测试使用隔离的临时数据库。
+前端在 ui/，生成文件在 public/。请同时提交源文件和重建后的静态资源。服务端入口为 server.mjs，存储实现为 store.mjs 和 postgres.mjs。测试使用隔离的临时数据库。
 
 [MIT License](LICENSE) · [第三方许可](THIRD-PARTY-NOTICES.txt) · [安全说明](SECURITY.md)
 
@@ -170,9 +182,9 @@ npm test
 
 ## English
 
-[简体中文](#简体中文) · [Quick start](#quick-start) · [Internal deployment](#internal-deployment) · [Backups](#backup-and-restore)
+[简体中文](#简体中文) · [Quick start](#quick-start) · [Scaling and benchmarks](SCALE.md#english) · [Internal deployment](#internal-deployment) · [Backups](#backup-and-restore)
 
-**Switch AI assistants and pick up where you left off.** Memory Hub gives you two prompts that share a temporary link. The first asks your current assistant to document the task. The second asks the next assistant to check its working environment and continue. You can self-host the service with Docker. Memory Hub makes no model API calls.
+**Switch AI assistants and pick up where you left off.** Reuse one prompt with a link in any chat. Your current assistant compares progress and submits changes. The next assistant reads the latest handoff, checks the environment and continues. You can self-host the service with Docker. Memory Hub makes no model API calls.
 
 [Download the self-hosted package](https://github.com/lightningsoon/memory-hub-backup/releases/latest/download/Memory-Hub-Backup-selfhost.zip) · [Releases and checksums](https://github.com/lightningsoon/memory-hub-backup/releases) · [Security notes in Chinese](SECURITY.md)
 
@@ -183,8 +195,8 @@ npm test
 The current interface and generated prompts are in Chinese. The button labels below match the interface.
 
 1. Choose a privacy mode and select **创建任务交接** (Create handoff). You can start without an account or a document.
-2. Select **复制交出提示词** (Copy outgoing prompt) and send the prompt to your current assistant. It includes the link. Check the assistant’s save receipt and refresh the page to confirm the upload.
-3. Select **复制接手提示词** (Copy incoming prompt) and send it to the next assistant. For full encryption, arrange access to the key separately, for example through a protected local key file.
+2. Select **复制同步提示词 · 含链接** (Copy sync prompt with link) and send it to the current assistant. It creates the first document, then previews and commits changes. Check the revision and expiry in the receipt.
+3. Send the same prompt to the next assistant. With no new progress it resumes the task without writing a revision. For full encryption, provide access to the local key file separately.
 4. Ask the incoming assistant to verify the goal, working environment and next step. Resolve any mismatch before proceeding. A handoff does not grant access to hosts, repositories or business systems.
 
 The template covers background, goals, corrections, completed work, verification, hosts, containers, working directories, branches, files, blockers, remaining work, the next action and acceptance criteria. It asks the assistant to flag unknowns. Review anything important before relying on it.
@@ -220,7 +232,7 @@ The tool uses a local cryptographic random source, makes no network requests, ne
 
 ### Handoff HTTP protocol
 
-Send GET to the full handoff URL. The default response is HTML. Set `Accept: application/json` to retrieve `secure`, `status`, `revision`, `expiresAt`, `message`, the template and an example. When the user authorizes a write, POST to the same URL with `Content-Type: application/json`. Choose the body for the link’s mode.
+Send GET to the full handoff URL. The default response is HTML. Set `Accept: application/json` to retrieve `secure`, `status`, `revision`, `expiresAt`, `message`, the template and an example. When the user authorizes a write, POST to the same URL with `Content-Type: application/json`. For the first write, choose the body for the link’s mode. Omitting op defaults to update.
 
 **Transport encryption**
 
@@ -233,6 +245,18 @@ Send GET to the full handoff URL. The default response is HTML. Set `Accept: app
 ```json
 {"revision":"current revision","envelope":{"title":"Public title","iv":"random IV","box":"ciphertext and authentication tag"}}
 ```
+
+#### Preview and commit changes
+
+If “5 minutes” occurs once, preview the replacement below. To commit, change `op` to `update` and keep the revision and patch unchanged.
+
+```json
+{"op":"diff","revision":"current revision","patch":[{"before":"5 minutes","after":"3 minutes"}]}
+```
+
+- A preview creates no revision. Apply up to 64 edits in order. Each match must be unique unless you supply a zero-based Unicode code point offset in at. An empty before appends text and an empty after deletes it. Unchanged results create no commit.
+- The server keeps the latest document for reads and logs changes with their parent revisions. Append `&history=1` to the link for the latest 12 entries. Append `&before=SMALLEST_SEQ` to page backwards. History follows a handoff into your account and can contain deleted text.
+- For full encryption, run `node seal.mjs diff latest.json task.key patch.json next.md` locally with the latest GET response and the new Markdown. Send the resulting JSON object as `encryptedPatch` for both operations. The utility skips unchanged content. The server can check format, size and revision only. At 64 encrypted edits or the 64 KiB total limit, submit a fresh full envelope as a checkpoint and retain its key.
 
 Full encryption uses AES-256-GCM with a random 32-byte key per handoff and a fresh 12-byte IV per encryption. The additional authenticated data (AAD) is the UTF-8 encoding of the title. Append the 16-byte authentication tag to the ciphertext to form `box`. Encode `iv`, `box` and the separate key as unpadded base64url.
 
@@ -306,11 +330,11 @@ Copy `.env.example` to `.env` and edit the values. Recreate the Compose containe
 | `PORT` | `8787` | Local port. Update `PUBLIC_ORIGIN` when changing it. |
 | `NODE_IMAGE` | `node:24-alpine` | Docker base image. You can use a trusted mirror. |
 
-The server ignores forwarded client IP headers. Users behind one proxy share the server’s rate limit. Consider adding per-user and per-IP limits at the gateway. This release targets one process on one instance. It has not been load-tested for large public deployments. Review storage, access controls, backup and compliance requirements before launch.
+Forwarded IP headers are ignored by default. For larger deployments see [PostgreSQL and multiple replicas](SCALE.md#english). Self-hosted instances provide registration and login on the home page. Private previews use platform accounts and site access controls.
 
 ### Backup and restore
 
-Accounts let you sign in from another device. The database still needs a separate backup. Administrators can run these commands while the server is online.
+Accounts let you sign in from another device. The database still needs a separate backup. For SQLite only, administrators can run these commands while the server is online.
 
 ```sh
 # Direct Node.js
@@ -339,7 +363,7 @@ npm run build
 npm test
 ```
 
-Frontend sources live in `ui/` and generated assets in `public/`. Commit both when changing the frontend. The server entry point is `server.mjs` and the storage implementation is in `store.mjs`. Tests use isolated temporary databases.
+Frontend sources live in `ui/` and generated assets in `public/`. Commit both when changing the frontend. The server entry point is `server.mjs` and the storage implementations are in `store.mjs` and `postgres.mjs`. Tests use isolated temporary databases.
 
 [MIT License](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.txt) · [Security notes in Chinese](SECURITY.md)
 

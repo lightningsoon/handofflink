@@ -1,3 +1,4 @@
+import { cursor, renderLog, savedLogSQL } from './changes.mjs';
 import { relay } from './relay.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, randomUUID, createHash, timingSafeEqual, scrypt } from 'node:crypto';
@@ -8,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 export const defaultDataDir = fileURLToPath(new URL('./data/', import.meta.url));
 
 const hashPassword = promisify(scrypt);
-const random = () => randomBytes(32).toString('base64url');
-const digest = (v) => createHash('sha256').update(v).digest('hex');
+export const random = () => randomBytes(32).toString('base64url');
+export const digest = (v) => createHash('sha256').update(v).digest('hex');
 const day = 86400000;
 export class Problem extends Error {
   constructor(message, status = 400) {
@@ -17,16 +18,23 @@ export class Problem extends Error {
     this.status = status;
   }
 }
-function check(cond, msg, status) {
+export function check(cond, msg, status) {
   if (!cond) throw new Problem(msg, status);
 }
-async function derive(password, salt) {
+export async function derive(password, salt) {
   check(
     typeof password === 'string' && password.length >= 12 && password.length <= 256,
     '密码需为 12 至 256 个字符。',
   );
   return hashPassword(password, salt, 32, { N: 131072, r: 8, p: 1, maxmem: 192 * 1024 * 1024 });
 }
+export const logSchema = `
+CREATE TABLE IF NOT EXISTS handoff_changes(
+ seq INTEGER PRIMARY KEY AUTOINCREMENT,hash TEXT REFERENCES relays(hash) ON DELETE CASCADE,
+ saved TEXT REFERENCES records(version) ON DELETE CASCADE,version TEXT NOT NULL UNIQUE,parent TEXT,created INTEGER NOT NULL,delta TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS link_log ON handoff_changes(hash,seq);
+CREATE INDEX IF NOT EXISTS saved_log ON handoff_changes(saved,seq);`;
 export const schema = `
 CREATE TABLE IF NOT EXISTS owners(
  id TEXT PRIMARY KEY, name TEXT UNIQUE, salt TEXT, pass BLOB, recovery TEXT, expires INTEGER,
@@ -54,7 +62,8 @@ export function library({ dir, ttl = 30 * day, now = Date.now }) {
   db.exec(
     'PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA journal_mode=WAL;' +
       schema +
-      'CREATE TABLE IF NOT EXISTS relays(hash TEXT PRIMARY KEY, content TEXT NOT NULL, revision TEXT NOT NULL, expires INTEGER NOT NULL);CREATE INDEX IF NOT EXISTS relay_expiry ON relays(expires);',
+      'CREATE TABLE IF NOT EXISTS relays(hash TEXT PRIMARY KEY, content TEXT NOT NULL, revision TEXT NOT NULL, expires INTEGER NOT NULL);CREATE INDEX IF NOT EXISTS relay_expiry ON relays(expires);' +
+      logSchema,
   );
   function tx(fn) {
     db.exec('BEGIN IMMEDIATE');
@@ -279,6 +288,8 @@ export function library({ dir, ttl = 30 * day, now = Date.now }) {
       check(row, '未找到此版本。', 404);
       return row;
     }
+    if (action === 'task_history')
+      return { history: renderLog(sql(savedLogSQL).all(owner, key, cursor(args.before))) };
     if (action === 'read_memory') return { address, ...current() };
     if (action === 'preview_backup') return { address, ...preview() };
     if (action === 'list_backups')
@@ -333,6 +344,8 @@ export function library({ dir, ttl = 30 * day, now = Date.now }) {
   return {
     relay: (body, actor, allow) => relay(adapter, body, actor?.name ? actor.id : null, now, allow),
     db,
+    forget: (token) => sql("DELETE FROM credentials WHERE hash=? AND kind='session'").run(digest(token)),
+    close: () => db.close(),
     clean,
     identify,
     guest,

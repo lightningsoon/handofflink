@@ -10,3 +10,6 @@
 !relay.mjs
 !link.mjs
 !handoff.mjs
+!changes.mjs
+!postgres.mjs
+!package-lock.json
