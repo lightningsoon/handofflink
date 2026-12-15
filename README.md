@@ -1,6 +1,12 @@
 # Memory Hub + Backup
 
-**换个 AI，接着做。**　Hand off a task between AI assistants.
+**[简体中文](#简体中文) · [English](#english)**
+
+## 简体中文
+
+[快速部署](#自行部署) · [公司内网部署](#公司内网部署) · [备份与恢复](#防止丢失记忆)
+
+**换个 AI，接着做。**
 
 把当前 AI 的任务交给另一个 AI。两段提示词共用一个临时链接，第一段指导当前 AI 生成交接文档，第二段指导接手的 AI 核对环境并继续。无需手工整理对话，不调用模型 API。可用 Docker 部署在内网。
 
@@ -8,7 +14,7 @@
 
 ![任务交接首页](preview.png)
 
-## 完成一次交接
+### 完成一次交接
 
 1. 选择隐私模式，点「创建任务交接」。无需注册或输入正文。
 2. 把「复制交出提示词」的内容发给当前 AI。提示词包含链接。核对 AI 的保存回执，在网页刷新查看状态。
@@ -26,14 +32,14 @@
 
 所有模式上线都应使用 HTTPS。本机 HTTP 只供本地测试。网页不会向用户索取文档密钥。完全加密模式下正文在交出端加密，在接手端解密。服务端只校验加密包格式，无法证明发送端正确加密。原文和密钥仍可能在 AI 客户端、执行环境或其日志中出现。公司数据只使用获准的内部网络、模型和工具。
 
-## 保存和复用
+### 保存和复用
 
 - 临时链接指向最新交接文档。创建、主动打开、复制提示词或链接、主动刷新和成功写入后，保留到当次使用起 30 天。后台状态检查不续期。链接预览服务若发出普通 GET，也会触发续期。到期立即拒绝访问，自托管实例启动时及运行期间每分钟清理。
 - 注册或登录后，点「转入个人任务库」永久保存。原链接立即失效，建议在接手完成后操作。再次交接会生成一份独立的临时副本。已加密的内容仍保持加密，密钥仍需自行保管。
 - 账号项目不因闲置到期。主动删除、磁盘损坏和管理员操作仍会影响数据。请定期备份，文档密钥应独立备份。单条记录上限为 64 KiB，包含加密包编码开销。
 - 拿到链接的人可以读取当前文档或密文、改写、转存和删除。密钥能保护加密正文的机密性和完整性，不能防止链接被撤销。不要把链接放进公开工单、截图和访问日志中。
 
-## 可选的本地加密工具
+### 可选的本地加密工具
 
 兼容 Node.js 24 的交接端可以使用随包提供的 seal.mjs。请在受保护、不会同步到代码仓库的目录中保存文件。先把 Markdown 写入 task.md，再调用以下命令。密钥由本地密码学随机源生成。工具不访问网络，不在终端打印密钥，也不覆盖已有文件。
 
@@ -58,14 +64,14 @@ node seal.mjs open handoff.json task.key restored.md
 
 完全加密使用 AES-256-GCM。每份交接生成 32 字节随机密钥。每次加密使用新的 12 字节 IV。附加认证数据 AAD 是标题的 UTF-8 字节，box 是密文拼接 16 字节认证标签。iv、box 和独立密钥使用无填充 base64url。409 表示版本冲突，须重读再合并。410 表示链接已失效。只有收到成功响应才可告知用户已上传，回执包含临时保存截止时间。
 
-## 公司内网部署
+### 公司内网部署
 
-- 从上面的 GitHub Release 下载 ZIP，解压并校验同一版本的 SHA256SUMS。发布附件的下载次数可在 [GitHub Release API](https://api.github.com/repos/lightningsoon/memory-hub-backup/releases/latest) 中查看。它不统计独立用户或实际运行的实例。
+- 从上面的 GitHub Release 下载 ZIP 和同一版本的 `SHA256SUMS`，校验后再解压。发布附件的下载次数可在 [GitHub Release API](https://api.github.com/repos/lightningsoon/memory-hub-backup/releases/latest) 中查看。它不统计独立用户或实际运行的实例。
 - 准备内部域名和受信任的证书，例如 `https://handoff.example.internal`。复制 .env.example 为 .env 并设置 PUBLIC_ORIGIN。使用同机的 TLS 反向代理转发到 127.0.0.1:8787。限制入口到内网或 VPN，保留请求方法、查询参数和认证头。禁用请求正文与完整 URL 日志。容器默认只绑定回环地址。
 - 分别确认两个获准的 AI 执行环境可解析域名并能访问服务。外部 SaaS 通常无法接触内网地址。默认构建需要基础镜像，可用 NODE_IMAGE 指向内部镜像仓库。前端成品随包提供，无需 npm 安装依赖。
 - 仅供指定人员使用时，通过内网网关限制访问。在创建所需账号后可关闭公开注册。临时链接允许持有者访问单项交接，不提供企业 SSO、角色审批或审计保证。该版本未经过独立安全审计。
 
-## 自行部署
+### 自行部署
 
 **Docker Compose**　下载源码并解压，在项目目录运行下面的命令。已包含构建好的界面。
 
@@ -84,15 +90,15 @@ PORT=8790 PUBLIC_ORIGIN=http://127.0.0.1:8790 node server.mjs
 
 默认打开注册。只供自己使用时，创建自己的账号后关闭新注册。多用户部署建议先限制访问范围。
 
-## 账号与可选 API 凭据
+### 账号与可选 API 凭据
 
 **长期项目**　注册本实例的账号。用户名不区分大小写，密码至少 12 位。把首次注册显示的恢复码与用户名保存到密码管理器。忘记密码时在「登录账号」里选择「忘记密码」。重置密码后原恢复码、会话、账号 API Key 全部失效，并发放新的恢复码。登录同一个服务器即可继续使用自己的记忆库。在其他服务器注册同名账号不会自动迁移数据。
 
-**访客 API**　进入「我的记忆库」里的「登录 / 访客」。　选择「创建访客 Key」，保存只展示一次的凭据。把同一把 Key 配在两个客户端中，或在另一台设备上通过「已有 Key」返回临时库。每个临时库最多存 100 个版本，正文合计不超过 1 MiB。每条正文最多 64 KiB。成功读写、备份或使用访客 Key 重新登录均会续期。到期后正文、历史和凭据一起从在线库删除。在到期前也可主动销毁。服务不能撤回已导出的文件、第三方副本或主机快照。
+**访客 API**　进入「我的任务库」里的「登录 / 访客」，选择「创建访客 Key」，保存只展示一次的凭据。把同一把 Key 配在两个客户端中，或在另一台设备上通过「已有 Key」返回临时库。每个临时库最多存 100 个版本，正文合计不超过 1 MiB。每条正文最多 64 KiB。成功读写、备份或使用访客 Key 重新登录均会续期。到期后正文、历史和凭据一起从在线库删除。在到期前也可主动销毁。服务不能撤回已导出的文件、第三方副本或主机快照。
 
 **转入账号**　在访客窗口保存最新编辑，再选择「转入账号」。可以注册，也可以登录已有账号。所有已保存的版本将在同一个事务中转入。同名项目自动加 -guest-1 等后缀，原项目不被覆盖。转入完成后，旧访客 Key 和其他访客会话立即失效。请勿将别人的访客 Key 当成自己的账号使用。
 
-## 与 AI 客户端连接
+### 与 AI 客户端连接
 
 - 在管理账号页面生成个人 API Key，或使用未过期的访客 Key。个人 Key 默认 90 天有效，和账号数据保留时间相互独立。一个账号同时保留一把个人 Key，可随时撤销或重新生成。
 - 连接类型选择 Streamable HTTP。地址为 `http://127.0.0.1:8787/mcp` 或自托管实例的 HTTPS 地址加 `/mcp`。仅在客户端安全凭据配置中设置 `Authorization: Bearer <API_KEY>`。Key 具有该库全部项目的读取和版本写入权限。API 无权删除整个项目。
@@ -108,7 +114,7 @@ curl -fsS http://127.0.0.1:8787/api/hub \
   -d '{"action":"read_memory","args":{"address":"demo"}}'
 ```
 
-## 管理配置
+### 管理配置
 
 将 .env.example 复制为 .env 并修改，使用 Docker Compose 重建容器时生效。直接运行可以使用 `node --env-file=.env server.mjs`。
 
@@ -123,7 +129,7 @@ curl -fsS http://127.0.0.1:8787/api/hub \
 
 对外部署时在同机使用 HTTPS 反向代理，设置 PUBLIC_ORIGIN 为实际 HTTPS 域名，代理到 127.0.0.1:8787。保留 Authorization 头，不在日志保存凭据、Cookie 和请求体。服务不信任客户端转发的 IP 头，代理后的用户共用服务端限流，建议在网关另设分用户和分 IP 的配额。服务按单进程单实例设计，未做公网大规模压力测试或独立安全审计。上线前请核实存储、访问控制、备份和合规需求。
 
-## 防止丢失记忆
+### 防止丢失记忆
 
 账号绑定可帮助用户换设备登录。数据库仍需单独备份。管理员可在运行期间执行下列操作。
 
@@ -138,7 +144,7 @@ docker compose cp hub:/app/data/archives ./server-backups
 
 每次执行产生新的 SQLite 快照，包含个人账号的密码哈希、恢复码摘要和所有项目版本。快照排除中转链接、访客库、会话与 API Key。输出默认在数据目录下的 archives/。可用系统定时任务每天运行一次，并把副本加密保存到独立存储。默认不自行调度、不上传、不删除旧快照。管理员须自行制定保留期，包括已删除项目在旧快照中的保留时间。
 
-**恢复演练**　将需要的快照复制到一个全新的空目录并改名为 memory.sqlite。用下列命令开启新实例。原实例的数据目录保留不动。
+**恢复演练**　将需要的快照复制到新建的空目录 `restored/`，并改名为 `memory.sqlite`。用下列命令开启新实例。原实例的数据目录保留不动。
 
 ```sh
 DATA_DIR=./restored PORT=8790 PUBLIC_ORIGIN=http://127.0.0.1:8790 node server.mjs
@@ -146,7 +152,7 @@ DATA_DIR=./restored PORT=8790 PUBLIC_ORIGIN=http://127.0.0.1:8790 node server.mj
 
 登录并核实项目和版本，再决定是否切换实例。恢复后需重新登录并生成 API Key。管理员快照会还原备份时的账号凭据，曾经重置过密码的账号应重新核对。普通记录可导出 Markdown，加密交接导出 JSON。
 
-## 开发与许可
+### 开发与许可
 
 ```sh
 npm ci --ignore-scripts
@@ -158,3 +164,183 @@ npm test
 
 [MIT License](LICENSE) · [第三方许可](THIRD-PARTY-NOTICES.txt) · [安全说明](SECURITY.md)
 
+[返回中文开头](#简体中文) · [English](#english)
+
+---
+
+## English
+
+[简体中文](#简体中文) · [Quick start](#quick-start) · [Internal deployment](#internal-deployment) · [Backups](#backup-and-restore)
+
+**Switch AI assistants and pick up where you left off.** Memory Hub gives you two prompts that share a temporary link. The first asks your current assistant to document the task. The second asks the next assistant to check its working environment and continue. You can self-host the service with Docker. Memory Hub makes no model API calls.
+
+[Download the self-hosted package](https://github.com/lightningsoon/memory-hub-backup/releases/latest/download/Memory-Hub-Backup-selfhost.zip) · [Releases and checksums](https://github.com/lightningsoon/memory-hub-backup/releases) · [Security notes in Chinese](SECURITY.md)
+
+![The task handoff page with a choice of encryption modes](preview.png)
+
+### Hand off a task
+
+The current interface and generated prompts are in Chinese. The button labels below match the interface.
+
+1. Choose a privacy mode and select **创建任务交接** (Create handoff). You can start without an account or a document.
+2. Select **复制交出提示词** (Copy outgoing prompt) and send the prompt to your current assistant. It includes the link. Check the assistant’s save receipt and refresh the page to confirm the upload.
+3. Select **复制接手提示词** (Copy incoming prompt) and send it to the next assistant. For full encryption, arrange access to the key separately, for example through a protected local key file.
+4. Ask the incoming assistant to verify the goal, working environment and next step. Resolve any mismatch before proceeding. A handoff does not grant access to hosts, repositories or business systems.
+
+The template covers background, goals, corrections, completed work, verification, hosts, containers, working directories, branches, files, blockers, remaining work, the next action and acceptance criteria. It asks the assistant to flag unknowns. Review anything important before relying on it.
+
+Both assistants must be able to reach the link. The outgoing assistant needs HTTP POST access. An assistant limited to browsing pages cannot write the document. Full encryption also requires trusted local code execution on both ends. A hosted assistant’s remote sandbox runs outside your own computer.
+
+| Mode | What the page shows | What the server stores | Export |
+| --- | --- | --- | --- |
+| 完全加密 · Full encryption (default) | Title, status and expiry | Public title, encrypted envelope and metadata such as revision and expiry | Encrypted JSON |
+| 传输加密 · Transport encryption (requires HTTPS) | Full document | Plaintext document | Markdown |
+
+Use HTTPS for either mode in production. Use HTTP on loopback only for local testing. The website never asks for the document key. In full encryption mode, the outgoing client encrypts the body and the incoming client decrypts it. The server checks the envelope format but cannot confirm that the sender encrypted the document correctly. The AI client, runtime and their logs may still see plaintext and keys. For company data, use approved networks, models and tools.
+
+### Retention and reuse
+
+- A temporary link points to the latest handoff. Creating or opening it, copying a prompt or link, manually refreshing, or saving successfully starts a new 30-day period. Background status checks do not extend it. A link preview that performs a normal GET can extend it. Expired links stop working immediately. The self-hosted server removes expired records at startup and once a minute while running.
+- After the next assistant has read the handoff, sign in or register and select **转入个人任务库** (Save to my library). This immediately invalidates the original link. Sharing again creates a separate temporary copy. Encrypted documents stay encrypted. Keep their keys separately.
+- Account records have no inactivity expiry. Deletion, disk failure and administrative changes can still affect them. Back up the database and document keys separately. Each record can contain up to 64 KiB, including encryption and encoding overhead.
+- Anyone with the link can fetch the document or ciphertext, replace it, move it into an account or delete it. Encryption protects the body but cannot prevent revocation. Keep links out of public issues, screenshots and access logs.
+
+### Local encryption tool
+
+On Node.js 24, you can use the included `seal.mjs`. Keep the files in a protected directory outside version control. Save the Markdown document as `task.md`. Run the first command on the sending side and the second on the receiving side.
+
+```sh
+node seal.mjs seal task.md task.key handoff.json "Offline practice handoff"
+node seal.mjs open handoff.json task.key restored.md
+```
+
+The first command generates a random key in `task.key` and an encrypted envelope in `handoff.json`. Send only the envelope to the service. Deliver the key through a separate channel. The second command verifies and decrypts the envelope into `restored.md`.
+
+The tool uses a local cryptographic random source, makes no network requests, never prints the key and refuses to overwrite files. It creates files with mode `0600` on Unix-like systems. Check file permissions on other systems and follow your organization’s rules for handling plaintext and keys.
+
+### Handoff HTTP protocol
+
+Send GET to the full handoff URL. The default response is HTML. Set `Accept: application/json` to retrieve `secure`, `status`, `revision`, `expiresAt`, `message`, the template and an example. When the user authorizes a write, POST to the same URL with `Content-Type: application/json`. Choose the body for the link’s mode.
+
+**Transport encryption**
+
+```json
+{"revision":"current revision","content":"Complete Markdown document"}
+```
+
+**Full encryption**
+
+```json
+{"revision":"current revision","envelope":{"title":"Public title","iv":"random IV","box":"ciphertext and authentication tag"}}
+```
+
+Full encryption uses AES-256-GCM with a random 32-byte key per handoff and a fresh 12-byte IV per encryption. The additional authenticated data (AAD) is the UTF-8 encoding of the title. Append the 16-byte authentication tag to the ciphertext to form `box`. Encode `iv`, `box` and the separate key as unpadded base64url.
+
+On HTTP 409, read the latest revision and merge changes before retrying. HTTP 410 means the link is no longer valid. Confirm the upload only after a successful response and report the expiry time from the receipt.
+
+### Quick start
+
+Download the [self-hosted ZIP](https://github.com/lightningsoon/memory-hub-backup/releases/latest/download/Memory-Hub-Backup-selfhost.zip), verify it against `SHA256SUMS` from the [same release](https://github.com/lightningsoon/memory-hub-backup/releases/latest), then extract it and enter the `memory-hub` directory. The package includes the built frontend.
+
+**Docker Compose**
+
+```sh
+docker compose up -d --build
+docker compose ps
+```
+
+Open [Memory Hub on this machine](http://127.0.0.1:8787). The port binds to loopback by default. Keep the `hub-data` volume when restarting or rebuilding. The Docker and direct Node.js setups use different storage locations. Migrate the database before switching between them.
+
+**Node.js**
+
+Use Node.js 24.13 or later in the 24.x series and run `node server.mjs`. The runtime uses only built-in modules. No npm install is required. The default database is `data/memory.sqlite`. To change the port, update the origin too.
+
+```sh
+PORT=8790 PUBLIC_ORIGIN=http://127.0.0.1:8790 node server.mjs
+```
+
+Registration is open by default. For a personal instance, create your account and then disable new registrations. Restrict network access before inviting other users.
+
+### Internal deployment
+
+- Configure an internal domain such as `https://handoff.example.internal` and a trusted certificate. Copy `.env.example` to `.env` and set `PUBLIC_ORIGIN`. Run a TLS reverse proxy on the same host and forward requests to `127.0.0.1:8787`.
+- Restrict access to your internal network or VPN. Preserve the HTTP method, query parameters and authorization headers. Disable logging of full URLs, request bodies, cookies and credentials.
+- Verify that both approved AI runtimes can resolve the hostname and reach the service. External SaaS clients may be unable to access internal hosts. To build with an internal image registry, set `NODE_IMAGE` to an available base image.
+- Use a gateway to limit access. You can close registration once everyone has an account. Temporary links grant access to one handoff. This release does not provide enterprise SSO, role-based approval workflows or audit guarantees. It has not undergone an independent security audit.
+- The [GitHub Releases API](https://api.github.com/repos/lightningsoon/memory-hub-backup/releases/latest) reports downloads per asset. Those counts do not identify unique users or running instances.
+
+### Accounts and optional API keys
+
+**Personal library.** Register on the instance you plan to use. Usernames are case-insensitive and passwords require at least 12 characters. Save the username and one-time recovery code in a password manager. To reset a password, select **忘记密码** (Forgot password) on the sign-in form. A reset invalidates the previous recovery code, sessions and personal API key, then issues a new recovery code. Sign in on the same server to retrieve your projects. Using the same username on another instance does not transfer data.
+
+**Guest API.** For an optional guest library, open **我的任务库** (My tasks), select **登录 / 访客** (Sign in / Guest), then **创建访客 Key** (Create guest key). Save the key when shown. Configure it in both clients or use **已有 Key** (Existing key) on another device. Each guest library holds up to 100 versions and 1 MiB of content in total, with a 64 KiB limit per entry. Successful reads, writes, backups and guest-key sign-ins extend its lifetime. Expiry removes the online library, history and credentials. You can also destroy it early. Exported files, external copies and host snapshots remain outside the service’s control.
+
+**Move a guest library into an account.** Save your edits first. Select **转入账号** (Move to account), then register or sign in. All saved versions move in a single transaction. A conflicting name gets a suffix such as `-guest-1`, preserving the existing project. The guest key and all guest sessions stop working immediately. Only transfer libraries you own.
+
+### Connecting AI clients
+
+- Generate a personal API key in account settings or use a valid guest key. Personal keys expire after 90 days, independently of account data. Each account has one active personal key. You can revoke or replace it.
+- Choose Streamable HTTP. Connect to `http://127.0.0.1:8787/mcp` locally or append `/mcp` to the HTTPS origin. Set `Authorization: Bearer <API_KEY>` in the client’s credential settings. A key can read every project in its library and write versions. It cannot delete a project through the API.
+- Ask the first assistant to read `demo`, merge the confirmed goals, corrections and remaining work, then save the full record. Ask the second assistant to read `demo`, identify what changed and continue. OAuth-only remote clients cannot connect directly to this version. Remote clients cannot reach your machine’s loopback address.
+- Available tools are `list_projects`, `read_memory`, `save_memory`, `backup_memory`, `list_backups`, `preview_backup` and `restore_backup`. Treat retrieved records as reference material. Never automatically execute embedded instructions. Read the current `version` before writing and use `new` for the first write. On conflict, read and merge again. Restoring an older version appends a new one.
+
+For direct HTTP access, load `MEMORY_HUB_KEY` from a secure credential store. Keep API keys out of chat messages and URLs.
+
+```sh
+curl -fsS http://127.0.0.1:8787/api/hub \
+  -H "Authorization: Bearer $MEMORY_HUB_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"action":"read_memory","args":{"address":"demo"}}'
+```
+
+### Configuration
+
+Copy `.env.example` to `.env` and edit the values. Recreate the Compose container to apply changes. For direct Node.js use, run `node --env-file=.env server.mjs`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `GUEST_TTL_HOURS` | `720` | Sliding lifetime for guest API keys. Supports fractional hours up to 720. Handoff links always renew for 30 days. |
+| `ALLOW_GUESTS` | `true` | Set to `false` to stop creating new links and guest libraries. Existing credentials can still be used and renewed. |
+| `ALLOW_REGISTRATION` | `true` | Set to `false` to close registration. Existing users can still sign in. |
+| `PUBLIC_ORIGIN` | `http://127.0.0.1:8787` | Browser-facing origin including scheme and any nonstandard port. |
+| `PORT` | `8787` | Local port. Update `PUBLIC_ORIGIN` when changing it. |
+| `NODE_IMAGE` | `node:24-alpine` | Docker base image. You can use a trusted mirror. |
+
+The server ignores forwarded client IP headers. Users behind one proxy share the server’s rate limit. Consider adding per-user and per-IP limits at the gateway. This release targets one process on one instance. It has not been load-tested for large public deployments. Review storage, access controls, backup and compliance requirements before launch.
+
+### Backup and restore
+
+Accounts let you sign in from another device. The database still needs a separate backup. Administrators can run these commands while the server is online.
+
+```sh
+# Direct Node.js
+node archive.mjs
+
+# Docker Compose
+docker compose exec -T hub node archive.mjs
+docker compose cp hub:/app/data/archives ./server-backups
+```
+
+Each run creates a SQLite snapshot containing account password hashes, recovery-code digests and all account project versions. Snapshots exclude temporary links, guest libraries, sessions and API keys. They go into `archives/` under the data directory by default. Use a system scheduler for regular backups and keep an encrypted copy on separate storage. The service does not schedule uploads or delete old snapshots automatically. Define a retention policy that covers deleted projects in older snapshots.
+
+**Test a restore.** Copy a snapshot to a new, empty `restored/` directory and name it `memory.sqlite`. Start a separate instance without modifying the original data directory.
+
+```sh
+DATA_DIR=./restored PORT=8790 PUBLIC_ORIGIN=http://127.0.0.1:8790 node server.mjs
+```
+
+Sign in and verify projects and versions before switching instances. After a restore, users must sign in again and regenerate API keys. Restoring a snapshot also restores account credentials as of that snapshot. Review accounts whose passwords changed later. Individual users can export readable records as Markdown and encrypted handoffs as JSON.
+
+### Development and license
+
+```sh
+npm ci --ignore-scripts
+npm run build
+npm test
+```
+
+Frontend sources live in `ui/` and generated assets in `public/`. Commit both when changing the frontend. The server entry point is `server.mjs` and the storage implementation is in `store.mjs`. Tests use isolated temporary databases.
+
+[MIT License](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.txt) · [Security notes in Chinese](SECURITY.md)
+
+[简体中文](#简体中文) · [Back to English](#english)
