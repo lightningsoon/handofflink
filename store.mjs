@@ -1,3 +1,4 @@
+import { usageSchema } from './usage.mjs';
 import {
   agentSchema,
   aiActions,
@@ -52,6 +53,7 @@ CREATE TABLE IF NOT EXISTS handoff_changes(
 CREATE INDEX IF NOT EXISTS link_log ON handoff_changes(hash,seq);
 CREATE INDEX IF NOT EXISTS saved_log ON handoff_changes(saved,seq);`;
 export const schema = `
+${usageSchema}
 CREATE TABLE IF NOT EXISTS hub_release(
  id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 1,due BIGINT NOT NULL DEFAULT 0,lease BIGINT NOT NULL DEFAULT 0,
  checked_at BIGINT NOT NULL DEFAULT 0,latest TEXT,failed INTEGER NOT NULL DEFAULT 0
@@ -428,6 +430,11 @@ export function library({ dir, ttl = 30 * day, now = Date.now }) {
       sql(clientList)
         .all(id)
         .map((r) => ({ ...r, expires: r.expires ? Number(r.expires) : null })),
+    daily: async (statement, ...args) =>
+      adapter
+        .prepare(statement)
+        .bind(...args)
+        .run().results,
     releaseQuery: (statement, ...args) =>
       adapter
         .prepare(statement)

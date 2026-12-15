@@ -1,3 +1,4 @@
+import { usageSchema } from './usage.mjs';
 import {
   agentSchema,
   aiActions,
@@ -20,6 +21,7 @@ import { renderLog, savedLogSQL, cursor, validateText } from './changes.mjs';
 
 const day = 86400000;
 const schema = `
+${usageSchema}
 CREATE TABLE IF NOT EXISTS hub_release(
  id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 1,due BIGINT NOT NULL DEFAULT 0,lease BIGINT NOT NULL DEFAULT 0,
  checked_at BIGINT NOT NULL DEFAULT 0,latest TEXT,failed INTEGER NOT NULL DEFAULT 0
@@ -515,6 +517,8 @@ export async function postgres({
         ...r,
         expires: r.expires ? Number(r.expires) : null,
       })),
+    daily: async (statement, ...args) =>
+      (await adapter.batch([adapter.prepare(statement).bind(...args)]))[0].results,
     releaseQuery: (statement, ...args) =>
       adapter
         .prepare(statement)

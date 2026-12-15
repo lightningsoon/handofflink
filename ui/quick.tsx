@@ -1,4 +1,5 @@
 'use client';
+import Usage from './usage';
 import Changes from './changes';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { emptySeal, isSealed, titleOf, promptFor } from '../handoff.mjs';
@@ -526,6 +527,7 @@ function Sheet({
           </details>
           {!account && !token && library}
         </div>
+        {!token && <Usage />}
       </main>
     </div>
   );

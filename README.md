@@ -36,6 +36,12 @@
 
 所有模式上线都应使用 HTTPS。本机 HTTP 只供本地测试。网页不会向用户索取文档密钥。完全加密模式下正文在交出端加密，在接手端解密。服务端只校验加密包格式，无法证明发送端正确加密。原文和密钥仍可能在 AI 客户端、执行环境或其日志中出现。公司数据只使用获准的内部网络、模型和工具。
 
+### 长任务和使用统计
+
+把长对话整理为当前决策、已验证结果、位置、阻塞及下一步。单份交接文档最多 64 KiB，超过时按模块拆分，保留一份任务索引。首页展示了从 105 条答复提取主题、整理交接结论，再由两个独立客户端验证增量重建和续写的脱敏案例。
+
+首页底部从本实例的 `GET /api/usage` 获取累计数字和近 30 天每日新增。按北京时间统计成功的记忆写入（首次写入及后续内容更新）、交互和注册，启用前的日期为 `null`。链接预览可能触发一次打开。仅保存每日合计，各实例独立计数。升级 PostgreSQL 时需先运行一次自动迁移以创建 `daily_usage` 表。离线账号快照不含历史计数。
+
 ### 保存和复用
 
 - 临时链接指向最新交接文档。创建、主动打开、复制提示词或链接、主动刷新和成功写入后，保留到当次使用起 30 天。后台状态检查不续期。链接预览服务若发出普通 GET，也会触发续期。到期立即拒绝访问，自托管实例启动时及运行期间每分钟清理。
@@ -225,6 +231,12 @@ All assistants must be able to reach the link. The outgoing assistant needs HTTP
 | 传输加密 · Transport encryption (default, requires HTTPS) | Full document | Plaintext document | Markdown |
 
 Use HTTPS for either mode in production. Use HTTP on loopback only for local testing. The website never asks for the document key. In full encryption mode, the outgoing client encrypts the body and the incoming client decrypts it. The server checks the envelope format but cannot confirm that the sender encrypted the document correctly. The AI client, runtime and their logs may still see plaintext and keys. For company data, use approved networks, models and tools.
+
+### Long tasks and usage totals
+
+Summarize decisions, evidence, locations, blockers and next steps. Each handoff is limited to 64 KiB. Split large projects into modules with an index. The homepage case study uses a de-identified topic index from 105 replies and curated conclusions. Two independent clients verified replay and continued editing.
+
+The homepage reads `GET /api/usage` on this instance. It shows lifetime counts since activation and 30 daily values in UTC+8 for memory writes (initial content and updates), successful interactions and registrations. Earlier dates are `null`. Link previews can count as opens. Each installation keeps its own per-day totals. Run PostgreSQL auto-migration once on upgrade to create `daily_usage`. Account-only snapshots omit the counters.
 
 ### Retention and reuse
 

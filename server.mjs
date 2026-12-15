@@ -1,3 +1,4 @@
+import { usage } from './usage.mjs';
 import { aiActions, identity } from './agents.mjs';
 import { releaseChecks } from './updates.mjs';
 import { remoteTask, taskTools, protocol } from './mcp.mjs';
@@ -124,6 +125,7 @@ export function start({
   )
     throw Error('AUTH_SLOTS and DB_QUEUE_LIMIT must be positive integers.');
   const hub = storage ?? library({ dir, ttl, now });
+  const counters = usage(hub, now);
   const updates = releaseChecks(hub, updateOptions ?? { enabled: false });
   const stopUpdates = updates.schedule();
   const rate = throttle();
@@ -198,6 +200,11 @@ export function start({
         res.setHeader('Retry-After', '1');
         return reply({ error: '服务繁忙，请稍后重试。' }, 503);
       }
+      if (path === '/api/usage') {
+        if (req.method !== 'GET') return reply({ error: 'GET required' }, 405);
+        rate(ip, ipBudget);
+        return reply(await counters.summary());
+      }
       if (path === '/r') {
         rate(ip, ipBudget);
         const base = origin || 'http://127.0.0.1:' + server.address().port;
@@ -206,7 +213,7 @@ export function start({
           headers: h,
           ...(req.method === 'POST' ? { body: req, duplex: 'half' } : {}),
         });
-        const response = await serveLink(incoming, (body) => hub.relay(body, null, guests));
+        const response = await serveLink(incoming, (body) => counters.relay(body, null, guests));
         res.writeHead(response.status, Object.fromEntries(response.headers));
         res.end(Buffer.from(await response.arrayBuffer()));
         return;
@@ -231,7 +238,7 @@ export function start({
         if (h['x-memory-hub'] !== '1') throw new Problem('来源错误。', 403);
         if (body.action === 'create') rate(ip + ':relay', 30);
         return reply(
-          await hub.relay(body, body.action === 'claim' ? await hub.identify(token) : null, guests),
+          await counters.relay(body, body.action === 'claim' ? await hub.identify(token) : null, guests),
         );
       }
       if (path === '/mcp' || h.authorization) {
@@ -240,10 +247,10 @@ export function start({
         if (path === '/mcp') {
           if (typeof body.method === 'string' && body.method.startsWith('notifications/'))
             return reply(null, 202);
-          return reply(await mcp(hub, actor, body));
+          return reply(await mcp(counters, actor, body));
         }
         return reply({
-          ...(await hub.use(actor, body.action, body.args || {})),
+          ...(await counters.use(actor, body.action, body.args || {})),
           expiresAt: actor.expires,
         });
       }
@@ -251,7 +258,7 @@ export function start({
       const actor = await hub.identify(token);
       if (path === '/api/hub') {
         if (!actor || actor.id !== body.owner) throw new Problem('会话已变化，请刷新页面。', 401);
-        const data = await hub.use(actor, body.action, body.args || {});
+        const data = await counters.use(actor, body.action, body.args || {});
         if (actor.expires) setCookie(token, actor.expires);
         return reply(data);
       }
@@ -278,6 +285,7 @@ export function start({
         deriving++;
         try {
           info = await hub.account(action, body, token);
+          if (action === 'register') await counters.register();
         } finally {
           deriving--;
         }
