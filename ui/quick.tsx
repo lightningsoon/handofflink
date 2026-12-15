@@ -5,7 +5,7 @@ import { emptySeal, isSealed, titleOf, promptFor } from '../handoff.mjs';
 import {
   Copy,
   LockKeyhole,
-  FileText,
+  ShieldCheck,
   Link2,
   RefreshCw,
   Clock3,
@@ -69,7 +69,7 @@ function Sheet({
     lock = useRef(false),
     input = useRef<HTMLInputElement>(null);
   const url = token ? location.origin + '/r?k=' + token : '';
-  const [mode, setMode] = useState(true);
+  const [mode, setMode] = useState(false);
   const [manual, setManual] = useState('');
 
   const secure = revision ? isSealed(content) : mode;
@@ -135,13 +135,23 @@ function Sheet({
           copy
             ? '已续期'
             : action === 'create'
-              ? '已创建任务交接'
+              ? '已创建交接链接'
               : quiet
                 ? 'AI 已更新交接文档'
                 : '已读取',
         );
       setExpires(data.expiresAt);
       setRevision(data.revision);
+      if (action === 'create' && data.token) {
+        const message = promptFor(location.origin + '/r?k=' + data.token, isSealed(data.content || ''));
+        try {
+          await navigator.clipboard.writeText(message);
+          setCopyName('链接和提示词');
+        } catch {
+          // Browsers can require a second gesture after the network round trip.
+          setCopyName('');
+        }
+      }
     } catch (e) {
       if (!quiet) setError(e instanceof Error ? e.message : '暂时无法连接。');
     } finally {
@@ -172,7 +182,7 @@ function Sheet({
     setManual('');
     try {
       await navigator.clipboard.writeText(text);
-      setCopyName(label + '已复制');
+      setCopyName(label);
       await run('open', true);
     } catch {
       setManual(text);
@@ -240,7 +250,7 @@ function Sheet({
           <h1>
             换个 AI，<em>接着做。</em>
           </h1>
-          <p className="subtitle">同一段提示词，比较进度、提交变化、接着做。</p>
+          <p className="subtitle">创建交接链接，直接粘贴给 AI。</p>
         </section>
         {done ? (
           <div className="pad finished">
@@ -254,51 +264,54 @@ function Sheet({
           <div className="pad">
             {!token ? (
               <div className="get">
-                <div className="choices" role="group" aria-label="交接隐私">
-                  <button
-                    className="choice"
-                    disabled={busy}
-                    aria-pressed={mode}
-                    onClick={() => setMode(true)}
-                  >
-                    <strong>
-                      <LockKeyhole />
-                      完全加密
-                    </strong>
-                    <span>网页仅显示标题。正文由 AI 在本地加密，密钥单独保管。</span>
-                  </button>
+                <div
+                  className="choices"
+                  role="group"
+                  aria-label="加密方式"
+                  aria-describedby="mode-description"
+                >
                   <button
                     className="choice"
                     disabled={busy}
                     aria-pressed={!mode}
                     onClick={() => setMode(false)}
                   >
-                    <strong>
-                      <FileText />
-                      传输加密
-                    </strong>
-                    <span>需部署 HTTPS。网页、服务端和持链接者可查看正文。</span>
+                    <ShieldCheck />
+                    传输加密
+                  </button>
+                  <button
+                    className="choice"
+                    disabled={busy}
+                    aria-pressed={mode}
+                    onClick={() => setMode(true)}
+                  >
+                    <LockKeyhole />
+                    完全加密
                   </button>
                 </div>
+                <p id="mode-description" className="modeNote">
+                  {mode
+                    ? '网页只显示标题，正文在本地加密。请单独保管密钥。'
+                    : '服务器和持有链接的人都能查看正文。'}
+                </p>
                 <button
                   className="btn primary"
                   onClick={() => run('create')}
                   disabled={busy || !enabled}
                 >
                   <Link2 />
-                  {!enabled ? '临时中转已关闭' : busy ? '正在生成…' : '创建任务交接'}
+                  {!enabled ? '临时中转已关闭' : busy ? '正在生成…' : '创建交接链接'}
                 </button>
-                <p>无需注册。每次使用后重新保留 30 天。</p>
-                {localHTTP && (
-                  <p className="keyhint">本机使用 HTTP，仅供本地测试。内网共享请配置 HTTPS。</p>
-                )}
+
+                {localHTTP && <p className="keyhint">当前使用 HTTP，传输未加密。仅供本地测试。</p>}
               </div>
             ) : (
               <>
                 <div className="line heading">
                   <strong>
                     <Link2 />
-                    {secure ? '完全加密' : '网页可读'} · {filled ? '已同步' : '等待写入'}
+                    {secure ? '完全加密' : localHTTP ? '本机 HTTP' : '传输加密'} ·{' '}
+                    {filled ? '已同步' : '等待写入'}
                   </strong>
                   <a className="ghost" href="/">
                     <Plus />
@@ -307,8 +320,14 @@ function Sheet({
                 </div>
                 {revision && (
                   <>
+                    {copyName && (
+                      <p className="copied" role="status">
+                        {copyName}已复制，直接粘贴给 AI 即可。
+                      </p>
+                    )}
                     <p className="explain">
-                      把同一段提示词发给任意一个 AI。它会先比较进度，有变化才更新，没有新进展就接手。
+                      {!copyName && '点击下方按钮复制。'}把同一段提示词发给两个 AI，当前 AI
+                      记录进度，下一个 AI 接着做。
                     </p>
                     {secure && (
                       <p className="keyhint">本地加解密。后续更新请使用同一份文档密钥，切勿写进链接。</p>
@@ -316,16 +335,11 @@ function Sheet({
                     <button
                       className="btn primary sendPrompt"
                       disabled={busy}
-                      onClick={() => copyLink(prompt, '同步提示词')}
+                      onClick={() => copyLink(prompt, '链接和提示词')}
                     >
                       <Copy />
-                      复制同步提示词 · 含链接
+                      {copyName === '链接和提示词' ? '再次复制链接和提示词' : '复制链接和提示词'}
                     </button>
-                    {copyName && (
-                      <p className="copied" role="status">
-                        {copyName}
-                      </p>
-                    )}
                     {manual && (
                       <label>
                         请手动复制
@@ -385,30 +399,43 @@ function Sheet({
                 {error}
               </p>
             )}
-            <div className="line caution">
-              <span>持有链接即可更新、转存或删除此任务。请勿公开。</span>
-              {revision && (
-                <button
-                  className="icon"
-                  disabled={busy}
-                  aria-label="销毁链接"
-                  title="销毁链接"
-                  onClick={() => confirm('删除内容并立即作废链接？') && run('destroy')}
-                >
-                  <Trash2 />
-                </button>
-              )}
-            </div>
+            {!token ? (
+              <div className="retention">
+                <span>
+                  <Clock3 />
+                  不注册，临时保存 30 天，每次使用自动刷新
+                </span>
+                <span>
+                  <BookOpen />
+                  {account ? '转入任务库后永久保存' : '注册后永久保存'}
+                </span>
+              </div>
+            ) : (
+              <div className="line caution">
+                <span>持有链接即可更新、转存或删除此任务。请勿公开。</span>
+                {revision && (
+                  <button
+                    className="icon"
+                    disabled={busy}
+                    aria-label="销毁链接"
+                    title="销毁链接"
+                    onClick={() => confirm('删除内容并立即作废链接？') && run('destroy')}
+                  >
+                    <Trash2 />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
-        {!done && (
+        {!done && token && (
           <div className="line keep">
             <span>
               {filled
                 ? '转入账号后永久保存，原链接随即失效。'
                 : account
                   ? '个人任务库中的文档永久保存。'
-                  : '注册账号，永久保存交接文档。'}
+                  : '不注册，临时保存 30 天，每次使用自动刷新。注册后可转入任务库永久保存。'}
             </span>
             {filled ? (
               account ? (
@@ -427,22 +454,8 @@ function Sheet({
             ) : null}
           </div>
         )}
-        <details className="tips">
-          <summary>交接需要哪些能力？</summary>
-          <p>
-            将「同步提示词」发给当前
-            AI，首次写入整份交接文档。之后在任意对话重复使用，每次先比较差异，只更新变化的部分。
-          </p>
-          <p>
-            两个 AI 都需要访问链接。写入方还需能发送 HTTP
-            POST。完全加密要求双方能运行本地密码库，建议通过受保护的本地文件传递密钥。聊天平台和执行环境仍可能看到原文。请只使用获准的工具和网络。
-          </p>
-          <p>
-            线上请使用 HTTPS。本机 HTTP 仅供本地测试，远程 AI
-            无法直接访问回环地址。账号保存不会备份解密密钥。
-          </p>
-        </details>
         <footer>
+          <span>想更放心？</span>
           <a
             href="https://github.com/lightningsoon/memory-hub-backup/releases/latest/download/Memory-Hub-Backup-selfhost.zip"
             referrerPolicy="no-referrer"
@@ -451,10 +464,27 @@ function Sheet({
             className="ghost"
           >
             <Download />
-            GitHub 下载自托管版
+            下载自部署版
           </a>
-          <span>MIT · Docker</span>
         </footer>
+        <div className="extras">
+          <details className="tips">
+            <summary>交接需要哪些能力？</summary>
+            <p>
+              创建时会自动复制链接和提示词。浏览器不允许自动复制时，请点击「复制链接和提示词」。先发给当前
+              AI，首次写入整份交接文档。之后在任意对话重复使用，每次先比较差异，只更新变化的部分。
+            </p>
+            <p>
+              两个 AI 都需要访问链接。写入方还需能发送 HTTP
+              POST。完全加密要求双方能运行本地密码库，建议通过受保护的本地文件传递密钥。聊天平台和执行环境仍可能看到原文。请只使用获准的工具和网络。
+            </p>
+            <p>
+              持有链接的人可以更新、转存或删除任务，请勿公开。线上请使用 HTTPS。本机 HTTP
+              仅供本地测试，远程 AI 无法直接访问回环地址。账号保存不会备份解密密钥。
+            </p>
+          </details>
+          {!account && !token && library}
+        </div>
       </main>
     </div>
   );

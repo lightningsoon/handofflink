@@ -16,8 +16,8 @@
 
 ### 完成一次交接
 
-1. 选择隐私模式，点「创建任务交接」。无需注册或输入正文。
-2. 点「复制同步提示词 · 含链接」，发给当前 AI。首次建立完整交接文档，之后先预览差异，再提交增量。核对回执中的版本和到期时间。
+1. 点「创建交接链接」。默认传输加密，服务端和持链接者可查看正文。如需完全加密，请在创建前切换。无需注册或输入正文。
+2. 链接和提示词会自动复制，直接粘贴给当前 AI。若浏览器拦截自动复制，点「复制链接和提示词」。首次建立完整交接文档，之后先预览差异，再提交增量。核对回执中的版本和到期时间。
 3. 把同一段提示词发给下一个 AI。没有新进展时直接接手，不增加版本。完全加密时请单独提供受保护的本地密钥文件位置。
 4. 接手 AI 先核实目标、工作环境和下一步。环境不符时先澄清。交接信息不授予主机、仓库或业务系统的操作权限。
 
@@ -27,8 +27,8 @@
 
 | 模式 | 链接页 | 服务器保存 | 导出 |
 | --- | --- | --- | --- |
-| 完全加密（默认） | 标题、状态与到期时间 | 公开标题和加密包，另有版本、时限等元数据 | 加密 JSON |
-| 传输加密（部署 HTTPS 后） | 完整交接文档 | 明文文档 | Markdown |
+| 完全加密 | 标题、状态与到期时间 | 公开标题和加密包，另有版本、时限等元数据 | 加密 JSON |
+| 传输加密（默认，需 HTTPS） | 完整交接文档 | 明文文档 | Markdown |
 
 所有模式上线都应使用 HTTPS。本机 HTTP 只供本地测试。网页不会向用户索取文档密钥。完全加密模式下正文在交出端加密，在接手端解密。服务端只校验加密包格式，无法证明发送端正确加密。原文和密钥仍可能在 AI 客户端、执行环境或其日志中出现。公司数据只使用获准的内部网络、模型和工具。
 
@@ -194,8 +194,8 @@ npm test
 
 The current interface and generated prompts are in Chinese. The button labels below match the interface.
 
-1. Choose a privacy mode and select **创建任务交接** (Create handoff). You can start without an account or a document.
-2. Select **复制同步提示词 · 含链接** (Copy sync prompt with link) and send it to the current assistant. It creates the first document, then previews and commits changes. Check the revision and expiry in the receipt.
+1. Select **创建交接链接** (Create handoff link). Transport encryption is selected by default. The server and anyone with the link can read the document. For full encryption, switch modes before creating the link. No account or document is required.
+2. Paste the automatically copied link and prompt into your current chat. If your browser blocks automatic copying, select **复制链接和提示词** (Copy link and prompt). It creates the first document, then previews and commits changes. Check the revision and expiry in the receipt.
 3. Send the same prompt to the next assistant. With no new progress it resumes the task without writing a revision. For full encryption, provide access to the local key file separately.
 4. Ask the incoming assistant to verify the goal, working environment and next step. Resolve any mismatch before proceeding. A handoff does not grant access to hosts, repositories or business systems.
 
@@ -205,8 +205,8 @@ Both assistants must be able to reach the link. The outgoing assistant needs HTT
 
 | Mode | What the page shows | What the server stores | Export |
 | --- | --- | --- | --- |
-| 完全加密 · Full encryption (default) | Title, status and expiry | Public title, encrypted envelope and metadata such as revision and expiry | Encrypted JSON |
-| 传输加密 · Transport encryption (requires HTTPS) | Full document | Plaintext document | Markdown |
+| 完全加密 · Full encryption | Title, status and expiry | Public title, encrypted envelope and metadata such as revision and expiry | Encrypted JSON |
+| 传输加密 · Transport encryption (default, requires HTTPS) | Full document | Plaintext document | Markdown |
 
 Use HTTPS for either mode in production. Use HTTP on loopback only for local testing. The website never asks for the document key. In full encryption mode, the outgoing client encrypts the body and the incoming client decrypts it. The server checks the envelope format but cannot confirm that the sender encrypted the document correctly. The AI client, runtime and their logs may still see plaintext and keys. For company data, use approved networks, models and tools.
 

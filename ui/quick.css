@@ -193,7 +193,7 @@
 }
 .quick .get {
   text-align: center;
-  padding: 42px 0 38px;
+  padding: 17px 0 29px;
 }
 .quick .get .btn {
   font-size: 1.15rem;
@@ -257,75 +257,128 @@
     padding-bottom: 4px;
   }
 }
-.quick .get {
-  padding: 22px 0 26px;
-}
-.quick .choices,
-.quick .stages {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin: 0 0 24px;
+.quick .choices {
+  display: inline-flex;
+  gap: 3px;
+  background: #f2f3fb;
+  padding: 4px;
+  border-radius: 12px;
 }
 .quick .choice {
-  text-align: left;
-  border: 1.5px solid #dfdfee;
-  border-radius: 16px;
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.quick .choice[aria-pressed='true'] {
-  border-color: #7357ed;
-  background: #f5f3ff;
-  box-shadow: 0 0 0 1px #7357ed;
-}
-.quick .choice strong {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 9px;
-  width: 100%;
+  justify-content: center;
+  padding: 7px 15px;
+  border-radius: 9px;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 550;
+  color: #585971;
 }
-.quick .choice strong:after {
-  margin-left: auto;
-  border: 1px solid #cdcddd;
-  border-radius: 50%;
+.quick .choice svg,
+.quick .retention svg {
   width: 16px;
   height: 16px;
-  content: '';
 }
-.quick .choice[aria-pressed='true'] strong:after {
-  background: #684bec;
-  border-color: #684bec;
-  box-shadow: inset 0 0 0 3px white;
+.quick .choice[aria-pressed='true'] {
+  background: #fff;
+  color: #563ac8;
+  box-shadow: 0 1px 5px #32226121;
 }
-.quick .choice[aria-pressed='true'] strong,
-.quick .copied {
-  color: #5b3ed3;
+.quick .get .modeNote {
+  font-size: 0.875rem;
+  color: #636780;
+  margin: 10px auto 22px;
+  text-wrap: balance;
 }
-.quick .choice span,
 .quick .keyhint {
-  font-size: 0.94rem;
+  font-size: 0.9rem;
   color: #62627e;
   line-height: 1.65;
 }
-.quick .stages {
-  padding: 5px;
-  background: #f2f2fb;
-  border-radius: 12px;
-  margin: 18px 0;
+.quick .retention,
+.quick .retention span,
+.quick .extras {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
-.quick .stages button {
-  padding: 9px 0;
-  border-radius: 9px;
+.quick .retention {
+  border-top: 1px solid var(--line);
+  gap: 24px;
+  font-size: 0.91rem;
+  color: #545670;
+  padding: 19px 0;
+  flex-wrap: wrap;
+}
+.quick .retention svg,
+.quick footer .ghost {
+  color: #5540c7;
+}
+.quick footer {
+  gap: 4px;
+  margin: 20px auto 4px;
+  font-size: 1rem;
+}
+.quick footer span {
+  width: auto;
+}
+.quick footer .ghost {
+  font-size: 1rem;
+  gap: 5px;
+}
+.quick .extras {
+  align-items: baseline;
+  gap: 22px;
+}
+.quick .extras .tips {
+  font-size: 0.9rem;
+  padding: 6px 0 18px;
+}
+.quick .tips summary {
+  color: #60647c;
+  font-weight: 500;
+  text-align: center;
+}
+.quick .tips[open] {
+  max-width: 590px;
+}
+.quick .extras:has([open]) {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+.quick .copied {
+  color: #553ac2;
   font-weight: 600;
-  color: #5c5d73;
+  padding-top: 10px;
 }
-.quick .stages button[aria-pressed='true'] {
-  color: #5437cc;
-  background: white;
-  box-shadow: 0 2px 5px #32226115;
+@media (max-width: 640px) {
+  .quick .retention {
+    flex-direction: column;
+    gap: 7px;
+    font-size: 0.875rem;
+    padding: 16px 0;
+  }
+  .quick .retention span {
+    text-wrap: balance;
+    text-align: center;
+  }
+  .quick .choice {
+    padding: 8px 12px;
+  }
+  .quick .get {
+    padding: 15px 0 22px;
+  }
+}
+@media (max-width: 385px) {
+  .quick .retention svg {
+    display: none;
+  }
+  .quick .choice {
+    padding: 8px;
+  }
 }
 .quick .keyhint,
 .quick .copied {
@@ -351,18 +404,6 @@
   margin-top: 10px;
 }
 @media (max-width: 560px) {
-  .quick .choices {
-    grid-template-columns: 1fr;
-    gap: 10px;
-    margin-bottom: 17px;
-  }
-  .quick .choice {
-    padding: 12px 15px;
-    gap: 5px;
-  }
-  .quick .choice span {
-    font-size: 0.9rem;
-  }
   .quick .line {
     flex-wrap: wrap;
   }
@@ -371,9 +412,6 @@
   }
   .quick .line .ghost {
     font-size: 0.84rem;
-  }
-  .quick .get {
-    padding: 10px 0 17px;
   }
 }
 .vault {
