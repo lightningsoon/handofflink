@@ -38,7 +38,7 @@
 
 ### 长任务和使用统计
 
-把长对话整理为当前决策、已验证结果、位置、阻塞及下一步。单份交接文档最多 64 KiB，超过时按模块拆分，保留一份任务索引。首页展示了从 105 条答复提取主题、整理交接结论，再由两个独立客户端验证增量重建和续写的脱敏案例。
+把长对话整理为当前决策、已验证结果、位置、阻塞及下一步。单份交接文档最多 64 KiB，超过时按模块拆分，保留一份任务索引。首页展示了从 105 条 AI 回复（55,302 个字符）提取主题、人工整理成 2,287 个字符的交接文档（4,855 字节），再由两个独立客户端验证增量重建和续写的脱敏案例。
 
 首页底部从本实例的 `GET /api/usage` 获取累计数字和近 30 天每日新增。按北京时间统计成功的记忆写入（首次写入及后续内容更新）、交互和注册，启用前的日期为 `null`。链接预览可能触发一次打开。仅保存每日合计，各实例独立计数。升级 PostgreSQL 时需先运行一次自动迁移以创建 `daily_usage` 表。离线账号快照不含历史计数。
 
@@ -234,7 +234,7 @@ Use HTTPS for either mode in production. Use HTTP on loopback only for local tes
 
 ### Long tasks and usage totals
 
-Summarize decisions, evidence, locations, blockers and next steps. Each handoff is limited to 64 KiB. Split large projects into modules with an index. The homepage case study uses a de-identified topic index from 105 replies and curated conclusions. Two independent clients verified replay and continued editing.
+Summarize decisions, evidence, locations, blockers and next steps. Each handoff is limited to 64 KiB. Split large projects into modules with an index. The homepage case study uses a de-identified topic index from 105 AI replies (55,302 characters) and curated conclusions. The handoff contains 2,287 characters (4,855 bytes). Two independent clients verified replay and continued editing.
 
 The homepage reads `GET /api/usage` on this instance. It shows lifetime counts since activation and 30 daily values in UTC+8 for memory writes (initial content and updates), successful interactions and registrations. Earlier dates are `null`. Link previews can count as opens. Each installation keeps its own per-day totals. Run PostgreSQL auto-migration once on upgrade to create `daily_usage`. Account-only snapshots omit the counters.
 

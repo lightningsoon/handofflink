@@ -22,19 +22,20 @@
 }
 .below .example summary {
   cursor: pointer;
+  flex-wrap: wrap;
   font-size: 15px;
   line-height: 1.5;
 }
 .below .example summary::-webkit-details-marker {
   display: none;
 }
-.below .example summary svg {
+.below .example summary > svg {
   margin-left: auto;
   flex: none;
   transition: transform 0.2s;
   color: var(--purple);
 }
-.below .example[open] summary svg {
+.below .example[open] summary > svg {
   transform: rotate(180deg);
 }
 .below .case-tag {
@@ -65,9 +66,35 @@
   margin: 4px 0;
 }
 .below .caseflow {
-  justify-content: space-evenly;
-  margin: 22px 0 14px;
+  width: 100%;
+  justify-content: space-between;
+  margin: 8px 0 2px;
+  padding: 14px clamp(6px, 3vw, 34px);
+  border-radius: 12px;
+  background: #f6f5ff;
+  color: #636381;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 400;
+}
+.below .caseflow b {
+  display: block;
   color: #513bbd;
+  font-size: clamp(14px, 3.6vw, 21px);
+  font-variant-numeric: tabular-nums;
+}
+.below .caselead {
+  font-size: 14px;
+  font-weight: 400;
+  color: #464864;
+  line-height: 1.75;
+}
+.below .caseflow > span {
+  flex: 1;
+  white-space: nowrap;
+}
+.below .caseflow > span:last-child {
+  flex: 0.8;
 }
 .below .caseflow svg {
   width: 16px;

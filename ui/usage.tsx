@@ -122,33 +122,39 @@ export default function Usage() {
       <details className="example">
         <summary>
           <span className="case-tag">交接实测</span>
-          <strong>聊了上百条，换个窗口怎么接着做？</strong>
+          <strong>换个 AI，一条链接接着做</strong>
           <ChevronDown size={18} />
+          <span className="caseflow">
+            <span>
+              105 条 AI 回复<b>55,302 字符</b>
+            </span>
+            <ArrowRight aria-hidden="true" />
+            <span>
+              交接文档<b>2,287 字符</b>
+            </span>
+            <ArrowRight aria-hidden="true" />
+            <span>
+              篇幅缩短<b>95.9%</b>
+            </span>
+          </span>
+          <span className="caselead">
+            新开一个空白对话，把链接发给能读取网页的
+            AI。它就能看到项目做到哪了、文件在哪、下一步该做什么。
+          </span>
         </summary>
         <div className="casebody">
-          <div className="caseflow">
-            <b>105 条答复</b>
-            <ArrowRight />
-            <b>4,855 字节</b>
-            <ArrowRight />
-            <b>新窗口续写</b>
-          </div>
-          <p>
-            一个开发项目的单项测试已经出分，执行轨迹却丢了。如果只交接一句“测试成功”，接手方很容易直接启动批量任务。
-          </p>
+          <p>单项测试已经出分，为什么还不能批量跑？在这个开发项目里，交接文档保留了一个关键细节。</p>
           <blockquote>
-            <b>交给下个窗口的关键判断</b>
+            <b>新对话里的接手示例</b>
             <p>
-              评分有效，验收仍未通过。先比对工作机上生成和回收的文件清单，查清轨迹丢在哪一步。修复后只重跑这一项，确认轨迹、交付物和评分齐全，再考虑批量运行。
+              评分有效，但验收还没通过。我会先比对工作机上生成和回收的文件清单，查清轨迹丢在哪一步。修复后只重跑这一项，等轨迹、交付物和评分都齐全，再考虑批量运行。
             </p>
           </blockquote>
-          <p>
-            本地测试从真实对话提取主题索引，人工整理关键结论，替换机器和路径。一个客户端分 105
-            次写入，另一个只拿链接，按版本重建的文档与原文逐字节一致。预览差异后成功续写，旧版本提交被拒绝。
-          </p>
           <small>
-            本次验证了两个独立客户端之间的读写和版本一致性。单份文档上限 64
-            KiB，较长项目建议按模块交接，源代码保留在仓库中。
+            实测取自真实开发对话。我们提取了 105 条 AI
+            回复的主题，人工整理关键结论并脱敏。字符数包含空格和标点，交接文档占 4,855
+            字节。两个独立客户端验证了 105
+            次写入、完整重建和继续更新。上方回复为示例，未测量模型接手耗时。
           </small>
         </div>
       </details>
