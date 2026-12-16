@@ -1,6 +1,6 @@
 {
   "name": "memory-hub-backup",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -8,16 +8,16 @@
     "node": ">=24.13.0"
   },
   "scripts": {
-    "build": "esbuild ui/main.tsx --bundle --jsx=automatic --minify --outfile=public/main.js --legal-comments=eof",
+    "build": "node ui/build.mjs",
     "start": "node server.mjs",
     "test": "node --test test/*.test.mjs",
     "backup": "node archive.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.0",
-    "lucide-react": "1.31.0",
-    "react": "19.2.6",
-    "react-dom": "19.2.6"
+    "lucide-preact": "1.31.0",
+    "preact": "10.29.8",
+    "preact-render-to-string": "6.8.4"
   },
   "dependencies": {
     "pg": "8.23.1"

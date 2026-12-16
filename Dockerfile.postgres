@@ -4,7 +4,7 @@ WORKDIR /app
 ENV HOST=0.0.0.0 PORT=8787 DATA_DIR=/app/data
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-fund --no-audit && npm cache clean --force
-COPY postgres.mjs usage.mjs agents.mjs updates.mjs mcp.mjs changes.mjs handoff.mjs link.mjs relay.mjs store.mjs server.mjs archive.mjs package.json LICENSE THIRD-PARTY-NOTICES.txt ./
+COPY assets.mjs postgres.mjs usage.mjs agents.mjs updates.mjs mcp.mjs changes.mjs handoff.mjs link.mjs relay.mjs store.mjs server.mjs archive.mjs package.json LICENSE THIRD-PARTY-NOTICES.txt ./
 COPY public/ ./public/
 
 USER node

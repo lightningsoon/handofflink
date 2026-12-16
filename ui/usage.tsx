@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { ChartNoAxesCombined, Folder, Pause, Play, Layers3 } from 'lucide-react';
+import { useState, useEffect } from 'preact/hooks';
+import { ChartNoAxesCombined, Folder, Pause, Play, Layers3 } from 'lucide-preact';
 import './usage.css';
 const metrics = [
   ['libraries', '总记忆库', '#6046df'],
@@ -55,15 +55,15 @@ function Trends({ data }: { data: Summary }) {
                   );
                 }}
               >
-                <path d="M0 52 H203 M0 29 H203 M0 6 H203" stroke="#e8e8f4" strokeDasharray="3 4" />
+                <path d="M0 52 H203 M0 29 H203 M0 6 H203" stroke="#e8e8f4" stroke-dasharray="3 4" />
                 <polyline
                   points={path}
                   stroke={color}
-                  strokeWidth="2.3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+                  stroke-width="2.3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
                   fill="none"
-                  vectorEffect="non-scaling-stroke"
+                  vector-effect="non-scaling-stroke"
                 />
                 <circle cx={203} cy={y(29)} r="3" fill={color} />
                 {value != null && (

@@ -2,7 +2,7 @@
 import Lookup from './hub';
 import Usage from './usage';
 import Changes from './changes';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { emptySeal, isSealed, titleOf, promptFor } from '../handoff.mjs';
 import {
   Copy,
@@ -20,8 +20,12 @@ import {
   ArrowUpRight,
   ArrowLeft,
   Zap,
-} from 'lucide-react';
+} from 'lucide-preact';
 
+const logo =
+  typeof document === 'undefined'
+    ? '/favicon.svg'
+    : (document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.href ?? '/favicon.svg');
 type Props = {
   account: boolean;
   onLogin?: () => void;
@@ -34,7 +38,7 @@ type Props = {
 };
 const stamp = (t: number) => new Date(t).toLocaleString('zh-CN', { hour12: false }) + '（本地时间）';
 export default function Quick(props: Props) {
-  const [route, setRoute] = useState('');
+  const [route, setRoute] = useState(location.hash);
   useEffect(() => {
     const update = () => setRoute(window.location.hash);
     if (props.account && props.download && !location.hash && location.search === '?resume=1') {
@@ -79,7 +83,7 @@ function Sheet({
 
   const secure = revision ? isSealed(content) : mode;
   const filled = !!content && content !== emptySeal;
-  const prompt = promptFor(url, secure);
+  const prompt = token ? promptFor(url, secure) : '';
   async function run(action: string, copy = false) {
     const quiet = action === 'peek';
     if (lock.current) return;
@@ -207,7 +211,7 @@ function Sheet({
       登录账号
     </a>
   ) : (
-    <button className="btn dark" onClick={onLogin}>
+    <button className="btn dark" disabled={!onLogin} onClick={onLogin}>
       <UserRound />
       登录
     </button>
@@ -217,7 +221,7 @@ function Sheet({
       <header>
         <div className="top wrap">
           <a className="logo" href="/">
-            <img src="/favicon.svg" width="39" height="39" alt="" />
+            <img src={logo} width="39" height="39" alt="" />
             Memory Hub <span>+ Backup</span>
           </a>
           <nav>
@@ -299,7 +303,7 @@ function Sheet({
                   </a>
                 </section>
                 <div className="get">
-                  <h2 className="fallback">也可以用链接交接</h2>
+                  <h2 className="fallback">不登录，临时链接交接</h2>
                   <div
                     className="choices"
                     role="group"
@@ -380,7 +384,7 @@ function Sheet({
                     {manual && (
                       <label>
                         请手动复制
-                        <textarea readOnly value={manual} onFocus={(e) => e.target.select()} />
+                        <textarea readOnly value={manual} onFocus={(e) => e.currentTarget.select()} />
                       </label>
                     )}
                     <details className="prompt">
@@ -391,7 +395,7 @@ function Sheet({
                           aria-label="中转链接"
                           readOnly
                           value={url}
-                          onFocus={(e) => e.target.select()}
+                          onFocus={(e) => e.currentTarget.select()}
                         />
                         <button className="btn outline" onClick={() => copyLink(url, '链接')}>
                           仅复制链接
@@ -490,7 +494,7 @@ function Sheet({
             ) : null}
           </div>
         )}
-        {!token && !done && <Usage />}
+        {!token && !done && typeof window !== 'undefined' && <Usage />}
         <footer>
           <a className="ghost" href="/guide">
             <BookOpen />
@@ -523,7 +527,7 @@ function Guide({ onManage }: Pick<Props, 'onManage'>) {
       <header>
         <div className="top wrap">
           <a className="logo" href="/">
-            <img src="/favicon.svg" width="39" height="39" alt="" />
+            <img src={logo} width="39" height="39" alt="" />
             Memory Hub <span>+ Backup</span>
           </a>
           <a href="/" className="ghost">

@@ -1,7 +1,7 @@
 'use client';
-import { useState } from 'react';
+import { useState } from 'preact/hooks';
 import { isSealed, titleOf } from '../handoff.mjs';
-import { History } from 'lucide-react';
+import { History } from 'lucide-preact';
 
 type Agent = { id: string; name: string; source: string };
 type Entry = {
@@ -211,7 +211,7 @@ function Activity({ token, owner, project }: { token?: string; owner?: string; p
               aria-label="按 AI 名称或 ID 查找"
               value={input}
               placeholder="当时的完整名称或 ID"
-              onChange={(e) => setInput(e.target.value)}
+              onInput={(e) => setInput(e.currentTarget.value)}
               maxLength={64}
             />
             <button disabled={busy} className="ghost">

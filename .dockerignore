@@ -2,6 +2,7 @@
 !package.json
 !store.mjs
 !server.mjs
+!assets.mjs
 !archive.mjs
 !public
 !public/**

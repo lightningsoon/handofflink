@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Search, X, RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Search, X, RefreshCw } from 'lucide-preact';
 import Changes from './changes';
 
 type Result = {
@@ -64,8 +64,8 @@ export default function Lookup() {
           placeholder="粘贴交接提示词或链接"
           disabled={busy}
           value={prompt}
-          onChange={(e) => {
-            setPrompt(e.target.value);
+          onInput={(e) => {
+            setPrompt(e.currentTarget.value);
             setError('');
             setResult(null);
           }}
@@ -86,7 +86,7 @@ export default function Lookup() {
             }
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
               e.preventDefault();
               void lookup(prompt);
             }

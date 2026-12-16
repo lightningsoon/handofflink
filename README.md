@@ -192,6 +192,8 @@ npm run build
 npm test
 ```
 
+首页与指南通过 Preact 在构建时生成 HTML。浏览器加载脚本后启用交互，访客交接无需等待账号查询。服务启动时为公开静态文件准备 Brotli 和 gzip 压缩版本，HTML 使用 ETag 重新验证，带内容版本号的脚本和图标可长期缓存。反向代理应传递 `Accept-Encoding` 并保留 `Vary`，不要缓存交接链接、API 和 MCP 响应。
+
 前端在 ui/，生成文件在 public/。请同时提交源文件和重建后的静态资源。服务端入口为 server.mjs，存储实现为 store.mjs 和 postgres.mjs。测试使用隔离的临时数据库。
 
 [MIT License](LICENSE) · [第三方许可](THIRD-PARTY-NOTICES.txt) · [安全说明](SECURITY.md)
@@ -404,6 +406,8 @@ npm ci --ignore-scripts
 npm run build
 npm test
 ```
+
+Preact renders the homepage and guide to HTML at build time. Guest handoffs can start as soon as the script loads, independently of the account check. Public files are compressed with Brotli and gzip at startup. HTML revalidates via ETag. Versioned scripts and icons support long-lived caching. Forward `Accept-Encoding` and preserve `Vary` at the reverse proxy. Keep handoff links, API and MCP responses uncached.
 
 Frontend sources live in `ui/` and generated assets in `public/`. Commit both when changing the frontend. The server entry point is `server.mjs` and the storage implementations are in `store.mjs` and `postgres.mjs`. Tests use isolated temporary databases.
 

@@ -7,7 +7,7 @@ import { serveLink } from './link.mjs';
 import { RelayError } from './relay.mjs';
 import { isIP } from 'node:net';
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { publicAssets } from './assets.mjs';
 import { pathToFileURL } from 'node:url';
 import { library, Problem, defaultDataDir } from './store.mjs';
 
@@ -164,19 +164,7 @@ export function start({
   tick.unref();
   const secure = origin?.startsWith('https://');
   const cookie = secure ? '__Host-mhub' : 'mhub';
-  const files = {
-    '/': ['index.html', 'text/html; charset=utf-8'],
-    '/guide': ['index.html', 'text/html; charset=utf-8'],
-    '/main.js': ['main.js', 'text/javascript'],
-    '/main.css': ['main.css', 'text/css'],
-    '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
-  };
-  const assets = new Map(
-    Object.entries(files).map(([path, [name, type]]) => [
-      path,
-      { file: readFileSync(new URL('public/' + name, import.meta.url)), type },
-    ]),
-  );
+  const serveAsset = publicAssets(guests, registration);
   const server = createServer(async (req, res) => {
     const path = req.url.split('?')[0];
     const h = req.headers;
@@ -203,12 +191,7 @@ export function start({
       );
     }
     try {
-      if (req.method === 'GET' && Object.hasOwn(files, path)) {
-        const { file, type } = assets.get(path);
-        res.writeHead(200, { 'Content-Type': type });
-        res.end(file);
-        return;
-      }
+      if (serveAsset(req, res, path)) return;
       const real = h['x-real-ip'];
       const ip =
         trustedProxy &&
