@@ -32,7 +32,7 @@ export default function Lookup() {
     try {
       const res = await fetch('/api/relay', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Memory-Hub': '1' },
+        headers: { 'Content-Type': 'application/json', 'X-HandoffLink': '1' },
         body: JSON.stringify({ action: 'lookup', prompt: value }),
       });
       const data = await res.json();

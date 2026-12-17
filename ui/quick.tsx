@@ -95,7 +95,7 @@ function Sheet({
     try {
       const response = await fetch('/api/relay', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Memory-Hub': '1' },
+        headers: { 'Content-Type': 'application/json', 'X-HandoffLink': '1' },
         body: JSON.stringify({
           action,
           token,
@@ -222,7 +222,7 @@ function Sheet({
         <div className="top wrap">
           <a className="logo" href="/">
             <img src={logo} width="39" height="39" alt="" />
-            Memory Hub <span>+ Backup</span>
+            HandoffLink
           </a>
           <nav>
             {account ? (
@@ -249,7 +249,7 @@ function Sheet({
       </header>
       <main className="sheet">
         <section className="hero">
-          <span className="tag">Task handoff · 任务交接</span>
+          <span className="tag">One link, any agent.</span>
           <h1>
             换个 AI，<em>接着做。</em>
           </h1>
@@ -280,12 +280,12 @@ function Sheet({
                   <div className="flow-steps">
                     <div>
                       <small>当前 AI</small>
-                      <p>去 Memory Hub 交接一下工作。</p>
+                      <p>去 HandoffLink 交接一下工作。</p>
                     </div>
                     <ArrowRight className="flow-arrow" size={20} aria-hidden="true" />
                     <div>
                       <small>下一个 AI</small>
-                      <p>从 Memory Hub 接手工作。</p>
+                      <p>从 HandoffLink 接手工作。</p>
                     </div>
                   </div>
                   <a className="proof" href="/guide#case">
@@ -502,7 +502,7 @@ function Sheet({
           </a>
           <span aria-hidden="true">·</span>
           <a
-            href="https://github.com/lightningsoon/memory-hub-backup/releases/latest/download/Memory-Hub-Backup-selfhost.zip"
+            href="https://github.com/lightningsoon/handofflink/releases/latest/download/HandoffLink-selfhost.zip"
             referrerPolicy="no-referrer"
             target="_blank"
             rel="noreferrer"
@@ -519,7 +519,7 @@ function Sheet({
 
 function Guide({ onManage }: Pick<Props, 'onManage'>) {
   useEffect(() => {
-    document.title = '使用指南 · Memory Hub + Backup';
+    document.title = '使用指南 · HandoffLink';
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }, []);
   return (
@@ -528,7 +528,7 @@ function Guide({ onManage }: Pick<Props, 'onManage'>) {
         <div className="top wrap">
           <a className="logo" href="/">
             <img src={logo} width="39" height="39" alt="" />
-            Memory Hub <span>+ Backup</span>
+            HandoffLink
           </a>
           <a href="/" className="ghost">
             <ArrowLeft />
@@ -550,8 +550,7 @@ function Guide({ onManage }: Pick<Props, 'onManage'>) {
               Key 发到聊天里。
             </li>
             <li>
-              让两个助手连接同一个任务库。对当前 AI 说「去 Memory Hub 交接一下工作」，对另一个说「从
-              Memory Hub 接手工作」。多个项目请指定同一个项目名。
+              让两个助手连接同一个任务库。对当前 AI 说「去 HandoffLink 交接一下工作」，对另一个说「从 HandoffLink 接手工作」。多个项目请指定同一个项目名。
             </li>
           </ol>
           <code>{location.origin}/mcp</code>
@@ -562,7 +561,7 @@ function Guide({ onManage }: Pick<Props, 'onManage'>) {
               </button>
             )}
             <a
-              href="https://github.com/lightningsoon/memory-hub-backup/blob/main/CONNECT.md"
+              href="https://github.com/lightningsoon/handofflink/blob/main/CONNECT.md"
               target="_blank"
               rel="noreferrer"
             >

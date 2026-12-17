@@ -71,7 +71,7 @@ export async function postgres({
     connectionTimeoutMillis: 5000,
     statement_timeout: 6000,
     idle_in_transaction_session_timeout: 8000,
-    application_name: 'memory-hub',
+    application_name: 'handofflink',
   });
   pool.on('error', (e) => console.error('PostgreSQL connection', e.code));
   const one = async (c, s, ...a) => (await c.query(sql(s), a)).rows[0];

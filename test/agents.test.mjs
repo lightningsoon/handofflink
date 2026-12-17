@@ -14,11 +14,11 @@ async function exercise(t, storage) {
   const { server } = start({ dir, storage });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  const old = process.env.MEMORY_HUB_KEY_DIR;
-  process.env.MEMORY_HUB_KEY_DIR = join(dir, 'keys');
+  const old = process.env.HANDOFFLINK_KEY_DIR;
+  process.env.HANDOFFLINK_KEY_DIR = join(dir, 'keys');
   t.after(async () => {
-    if (old === undefined) delete process.env.MEMORY_HUB_KEY_DIR;
-    else process.env.MEMORY_HUB_KEY_DIR = old;
+    if (old === undefined) delete process.env.HANDOFFLINK_KEY_DIR;
+    else process.env.HANDOFFLINK_KEY_DIR = old;
     await new Promise((done) => server.close(done));
     rmSync(dir, { recursive: true, force: true });
   });
@@ -29,7 +29,7 @@ async function exercise(t, storage) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Memory-Hub': '1',
+        'X-HandoffLink': '1',
         ...(key ? { authorization: 'Bearer ' + key } : { cookie }),
       },
       body: JSON.stringify(data),
@@ -142,7 +142,7 @@ async function exercise(t, storage) {
     ai = { name: '校验', id: crypto.randomUUID() };
   const headers = {
     Accept: 'application/json',
-    'X-Memory-Hub-AI': encodeURIComponent(JSON.stringify(ai)),
+    'X-HandoffLink-AI': encodeURIComponent(JSON.stringify(ai)),
   };
   assert.equal((await fetch(base + path, { headers })).status, 200);
   for (const op of ['diff', 'update']) await post(path, { ai, revision, op, content: 'hello' });

@@ -79,11 +79,11 @@ test('authenticated one-sentence handoff uses one private inbox with patch histo
 test('encrypted bridge can resume on a separate client, refuses lost keys and keeps secrets off server', async (t) => {
   const { origin, guest, hub, invoke } = await service(t);
   const keys = temp(t);
-  const old = process.env.MEMORY_HUB_KEY_DIR;
-  process.env.MEMORY_HUB_KEY_DIR = keys;
+  const old = process.env.HANDOFFLINK_KEY_DIR;
+  process.env.HANDOFFLINK_KEY_DIR = keys;
   t.after(() => {
-    if (old === undefined) delete process.env.MEMORY_HUB_KEY_DIR;
-    else process.env.MEMORY_HUB_KEY_DIR = old;
+    if (old === undefined) delete process.env.HANDOFFLINK_KEY_DIR;
+    else process.env.HANDOFFLINK_KEY_DIR = old;
   });
   const a = encryptedClient(origin, guest.key),
     b = encryptedClient(origin, guest.key);
@@ -127,7 +127,7 @@ test('encrypted bridge can resume on a separate client, refuses lost keys and ke
 });
 test('local command locates a key by hash without printing it, refuses tampering', (t) => {
   const dir = temp(t),
-    env = { ...process.env, MEMORY_HUB_KEY_DIR: join(dir, 'vault') };
+    env = { ...process.env, HANDOFFLINK_KEY_DIR: join(dir, 'vault') };
   const run = (...args) =>
     execFileSync(process.execPath, ['seal.mjs', ...args], { env, stdio: 'pipe', encoding: 'utf8' });
   const txt = join(dir, 'in.md'),
@@ -155,7 +155,7 @@ async function checks(a, b) {
   const options = {
     clock: () => ts,
     request: async (url, opt) => {
-      assert.equal(url, 'https://api.github.com/repos/lightningsoon/memory-hub-backup/releases/latest');
+      assert.equal(url, 'https://api.github.com/repos/lightningsoon/handofflink/releases/latest');
       assert(!opt.body && !opt.headers.Authorization);
       calls++;
       return Response.json({ tag_name: 'v10.2.0' });
@@ -230,7 +230,7 @@ test('manual staging uses a fixed origin and verifies the release digest before 
   const { downloadRelease } = await import('../updates.mjs');
   const bytes = Buffer.from('example archive');
   const asset = {
-    name: 'Memory-Hub-Backup-selfhost.zip',
+    name: 'HandoffLink-selfhost.zip',
     size: bytes.length,
     digest: 'sha256:' + createHash('sha256').update(bytes).digest('hex'),
   };
@@ -239,7 +239,7 @@ test('manual staging uses a fixed origin and verifies the release digest before 
       return Response.json({ tag_name: 'v12.0.0', assets: [asset] });
     assert.equal(
       url,
-      'https://github.com/lightningsoon/memory-hub-backup/releases/download/v12.0.0/' + asset.name,
+      'https://github.com/lightningsoon/handofflink/releases/download/v12.0.0/' + asset.name,
     );
     return new Response(bytes);
   };

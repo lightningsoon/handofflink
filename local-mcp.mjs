@@ -17,7 +17,7 @@ export function encryptedClient(origin, token) {
     !/^mh[ga]_[\w-]{43}$/.test(token)
   )
     throw Error(
-      '检查 MEMORY_HUB_URL 和 MEMORY_HUB_KEY。仅允许 HTTPS 或本机回环地址，地址结尾不加斜杠。',
+      '检查 HANDOFFLINK_URL 和 HANDOFFLINK_KEY。仅允许 HTTPS 或本机回环地址，地址结尾不加斜杠。',
     );
   async function request(action, args) {
     const response = await fetch(base.origin + '/api/hub', {
@@ -122,7 +122,10 @@ export function encryptedClient(origin, token) {
 }
 async function main() {
   process.umask(0o077);
-  const call = encryptedClient(process.env.MEMORY_HUB_URL, process.env.MEMORY_HUB_KEY);
+  const call = encryptedClient(
+    process.env.HANDOFFLINK_URL || process.env.MEMORY_HUB_URL,
+    process.env.HANDOFFLINK_KEY || process.env.MEMORY_HUB_KEY,
+  );
   const tools = taskTools(true);
   const send = (obj) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...obj }) + '\n');
   for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {

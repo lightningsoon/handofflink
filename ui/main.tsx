@@ -8,7 +8,7 @@ import { X, KeyRound } from 'lucide-preact';
 async function session(action: string, args = {}) {
   const res = await fetch('/api/session', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Memory-Hub': '1' },
+    headers: { 'Content-Type': 'application/json', 'X-HandoffLink': '1' },
     body: JSON.stringify({ action, ...args }),
   });
   const value = await res.json();
@@ -322,7 +322,7 @@ function App() {
                     <p>支持 Bearer 令牌的 MCP 客户端可使用这个地址</p>
                     <pre>{location.origin}/mcp</pre>
                     <p>
-                      各个 AI 连接同一任务库后，直接说「去 Memory Hub 交接一下工作」或「从 Memory Hub
+                      各个 AI 连接同一任务库后，直接说「去 HandoffLink 交接一下工作」或「从 HandoffLink
                       接手工作」。
                     </p>
                     {status.updates && (
@@ -353,7 +353,7 @@ function App() {
                           仅检查，不自动安装。关闭可能错过新模型和客户端的兼容修复。由部署者在服务器上管理。
                         </p>
                         <a
-                          href="https://github.com/lightningsoon/memory-hub-backup/blob/main/CONNECT.md"
+                          href="https://github.com/lightningsoon/handofflink/blob/main/CONNECT.md"
                           target="_blank"
                           rel="noreferrer"
                         >

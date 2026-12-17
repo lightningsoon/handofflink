@@ -244,7 +244,7 @@ export function start({
         ?.slice(cookie.length + 1);
       const body = await json(req);
       if (path === '/api/relay') {
-        if (h['x-memory-hub'] !== '1') throw new Problem('来源错误。', 403);
+        if (h['x-handofflink'] !== '1') throw new Problem('来源错误。', 403);
         if (body.action === 'create') rate(ip + ':relay', 30);
         if (body.action === 'lookup') {
           if (Object.keys(body).some((k) => !['action', 'prompt'].includes(k)))
@@ -275,7 +275,7 @@ export function start({
           expiresAt: actor.expires,
         });
       }
-      if (h['x-memory-hub'] !== '1') throw new Problem('请使用本站页面。', 403);
+      if (h['x-handofflink'] !== '1') throw new Problem('请使用本站页面。', 403);
       const actor = await hub.identify(token);
       if (path === '/api/hub') {
         if (!actor || actor.id !== body.owner) throw new Problem('会话已变化，请刷新页面。', 401);
@@ -387,5 +387,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     registration: ALLOW_REGISTRATION !== 'false',
     guests: ALLOW_GUESTS !== 'false',
   });
-  server.listen(Number(PORT), HOST, () => console.log('Memory Hub + Backup  ' + origin));
+  server.listen(Number(PORT), HOST, () => console.log('HandoffLink  ' + origin));
 }

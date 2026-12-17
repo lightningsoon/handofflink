@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { version } from './mcp.mjs';
 export const period = 30 * 86400000;
-const repo = 'lightningsoon/memory-hub-backup';
+const repo = 'lightningsoon/handofflink';
 const endpoint = 'https://api.github.com/repos/' + repo + '/releases/latest';
 const warning = '关闭检查可能错过新模型、客户端和 MCP 协议的兼容修复以及安全更新。';
 const valid = /^v(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/;
@@ -17,7 +17,7 @@ export function newer(tag, current = version) {
 // Manual staging only. Never extract an archive or execute code from a release.
 export async function downloadRelease(request = fetch, current = version) {
   const meta = await request(endpoint, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Memory-Hub-Release-Checker' },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'HandoffLink-Release-Checker' },
     redirect: 'error',
     signal: AbortSignal.timeout(12000),
   });
@@ -26,7 +26,7 @@ export async function downloadRelease(request = fetch, current = version) {
   if (info.draft || info.prerelease || typeof info.tag_name !== 'string' || !valid.test(info.tag_name))
     throw Error('版本号异常。');
   if (!newer(info.tag_name, current)) return null;
-  const name = 'Memory-Hub-Backup-selfhost.zip',
+  const name = 'HandoffLink-selfhost.zip',
     asset = info.assets?.find((a) => a.name === name);
   if (
     !asset ||
@@ -52,7 +52,7 @@ export async function downloadRelease(request = fetch, current = version) {
     'sha256:' + createHash('sha256').update(bytes).digest('hex') !== asset.digest
   )
     throw Error('发行包校验失败。');
-  return { file: 'Memory-Hub-Backup-' + info.tag_name + '-selfhost.zip', bytes, digest: asset.digest };
+  return { file: 'HandoffLink-' + info.tag_name + '-selfhost.zip', bytes, digest: asset.digest };
 }
 export function releaseChecks(hub, { enabled = true, clock = Date.now, request = fetch } = {}) {
   const query = hub.releaseQuery;
@@ -95,7 +95,7 @@ export function releaseChecks(hub, { enabled = true, clock = Date.now, request =
     let tag = null;
     try {
       const response = await request(endpoint, {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Memory-Hub-Release-Checker' },
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'HandoffLink-Release-Checker' },
         redirect: 'error',
         signal: AbortSignal.timeout(12000),
       });
@@ -128,10 +128,10 @@ export function releaseChecks(hub, { enabled = true, clock = Date.now, request =
       check()
         .then((result) => {
           if (result?.failed)
-            console.warn('Memory Hub 版本检查失败，可用 node updates.mjs check 手动重试。');
-          else if (result?.available) console.log('Memory Hub 发现新版本', result.latest, result.url);
+            console.warn('HandoffLink 版本检查失败，可用 node updates.mjs check 手动重试。');
+          else if (result?.available) console.log('HandoffLink 发现新版本', result.latest, result.url);
         })
-        .catch(() => console.warn('Memory Hub 检查状态暂不可用。'));
+        .catch(() => console.warn('HandoffLink 检查状态暂不可用。'));
     run();
     const timer = setInterval(run, 3600000);
     timer.unref();

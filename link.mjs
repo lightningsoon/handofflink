@@ -26,8 +26,8 @@ export async function serveLink(req, invoke) {
   const wantsJSON = req.headers.get('accept')?.includes('application/json');
   const html = (markup, status = 200) =>
     new Response(
-      `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>任务交接 · Memory Hub</title><style>
- *{box-sizing:border-box}body{color:#202039;font:16px/1.75 system-ui,sans-serif;margin:auto;width:min(90%,740px);padding:42px 0;background:linear-gradient(120deg,#efedff,#f4f8ff);min-height:100vh}a{color:#5741cb;text-decoration:none;font-weight:600}h1{letter-spacing:-.04em;margin:24px 0 10px}article{background:#fff;padding:clamp(18px,4vw,33px);border:1px solid #dfdff3;border-radius:20px;box-shadow:0 20px 44px #3726810b}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}footer,details{color:#585b77;font-size:14px;margin-top:21px;overflow-wrap:anywhere}summary{cursor:pointer}nav{display:flex;gap:20px;flex-wrap:wrap;margin-top:18px}.time{color:#543ec3;font-size:15px}h2{font-size:20px;margin:0}</style></head><body><a href="/">Memory Hub + Backup</a><h1>任务交接</h1>` +
+      `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>任务交接 · HandoffLink</title><style>
+ *{box-sizing:border-box}body{color:#202039;font:16px/1.75 system-ui,sans-serif;margin:auto;width:min(90%,740px);padding:42px 0;background:linear-gradient(120deg,#efedff,#f4f8ff);min-height:100vh}a{color:#5741cb;text-decoration:none;font-weight:600}h1{letter-spacing:-.04em;margin:24px 0 10px}article{background:#fff;padding:clamp(18px,4vw,33px);border:1px solid #dfdff3;border-radius:20px;box-shadow:0 20px 44px #3726810b}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}footer,details{color:#585b77;font-size:14px;margin-top:21px;overflow-wrap:anywhere}summary{cursor:pointer}nav{display:flex;gap:20px;flex-wrap:wrap;margin-top:18px}.time{color:#543ec3;font-size:15px}h2{font-size:20px;margin:0}</style></head><body><a href="/">HandoffLink</a><h1>任务交接</h1>` +
         markup +
         `</body></html>`,
       { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } },
@@ -97,9 +97,9 @@ export async function serveLink(req, invoke) {
         }),
       );
     let ai;
-    if (req.headers.has('x-memory-hub-ai')) {
+    if (req.headers.has('x-handofflink-ai')) {
       try {
-        ai = JSON.parse(decodeURIComponent(req.headers.get('x-memory-hub-ai')));
+        ai = JSON.parse(decodeURIComponent(req.headers.get('x-handofflink-ai')));
       } catch {
         throw new RelayError('AI 身份头格式错误。');
       }

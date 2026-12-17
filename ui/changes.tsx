@@ -33,7 +33,7 @@ export default function Changes({
     try {
       const response = await fetch(token ? '/api/relay' : '/api/hub', {
         method: 'POST',
-        headers: { 'X-Memory-Hub': '1', 'Content-Type': 'application/json' },
+        headers: { 'X-HandoffLink': '1', 'Content-Type': 'application/json' },
         body: JSON.stringify(
           token
             ? { action: 'history', token, before }
@@ -134,7 +134,7 @@ function Activity({ token, owner, project }: { token?: string; owner?: string; p
     try {
       const response = await fetch('/api/hub', {
         method: 'POST',
-        headers: { 'X-Memory-Hub': '1', 'Content-Type': 'application/json' },
+        headers: { 'X-HandoffLink': '1', 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'preview_backup',
           owner,
@@ -167,7 +167,7 @@ function Activity({ token, owner, project }: { token?: string; owner?: string; p
     try {
       const response = await fetch(token ? '/api/relay' : '/api/hub', {
         method: 'POST',
-        headers: { 'X-Memory-Hub': '1', 'Content-Type': 'application/json' },
+        headers: { 'X-HandoffLink': '1', 'Content-Type': 'application/json' },
         body: JSON.stringify(
           token
             ? { action: 'activity', token, before, agent }

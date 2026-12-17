@@ -6,8 +6,13 @@ import { lstatSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'n
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const fingerprint = (key) => digest(Buffer.from(key, 'base64url'));
 const anchor = ({ title, iv, box }) => digest(JSON.stringify([title, iv, box]));
-const directory = () =>
-  resolve(process.env.MEMORY_HUB_KEY_DIR || join(homedir(), '.memory-hub', 'keys'));
+const directory = () => {
+  const configured = process.env.HANDOFFLINK_KEY_DIR || process.env.MEMORY_HUB_KEY_DIR;
+  if (configured) return resolve(configured);
+  // Use an existing vault in place so that upgrades cannot orphan local keys.
+  const previous = join(homedir(), '.memory-hub', 'keys');
+  return existsSync(previous) ? previous : join(homedir(), '.handofflink', 'keys');
+};
 export const warning =
   '密钥丢失后，账号和服务器都无法恢复正文。请独立备份整个密钥目录，不要在聊天中展示密钥。';
 function safe(file, dir = false) {

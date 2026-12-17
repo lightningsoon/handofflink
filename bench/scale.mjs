@@ -93,7 +93,7 @@ if (process.argv[2] === 'worker') {
             method: 'POST',
             path: op ? '/r?k=' + links[i] : '/api/hub',
             headers: {
-              'X-Memory-Hub': '1',
+              'X-HandoffLink': '1',
               'Content-Type': 'application/json',
               Cookie: 'mhub=' + sessions[i],
             },

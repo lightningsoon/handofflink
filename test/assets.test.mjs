@@ -27,6 +27,12 @@ test('first response includes styled home and guide without an account request',
     const res = await get(path);
     const html = await res.text();
     assert.ok(html.includes(heading));
+    assert.match(html, /<title>[^<]*HandoffLink/);
+    assert.match(html, /class="logo"[^>]*>[^<]*<img[^>]*>HandoffLink/);
+    if (path === '/') {
+      assert.ok(html.includes('>One link, any agent.<'));
+      assert.ok(html.includes('/lightningsoon/handofflink/releases/latest/download/HandoffLink-selfhost.zip'));
+    }
     if (path === '/') assert.match(html, /不登录，临时链接交接/);
     assert.match(html, /data-guests="false"/);
     if (path === '/') assert.match(html, /临时中转已关闭/);
@@ -63,7 +69,7 @@ test('versioned script is compressed and reusable, API and handoff responses sta
   }
   const status = await get('/api/session', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-memory-hub': '1' },
+    headers: { 'content-type': 'application/json', 'x-handofflink': '1' },
     body: JSON.stringify({ action: 'status' }),
   });
   assert.equal(status.status, 200);

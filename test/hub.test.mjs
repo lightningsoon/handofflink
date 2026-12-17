@@ -118,7 +118,7 @@ test('web, HTTP and MCP use one database with independent credentials', async (t
   const request = (route, data, headers = {}) =>
     fetch('http://127.0.0.1:' + server.address().port + route, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-memory-hub': '1', ...headers },
+      headers: { 'content-type': 'application/json', 'x-handofflink': '1', ...headers },
       body: JSON.stringify(data),
     });
   assert.equal(
@@ -184,7 +184,7 @@ test('instance policy can disable registrations and guest creation', async (t) =
   for (const action of ['guest', 'register']) {
     const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/session', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Memory-Hub': '1' },
+      headers: { 'Content-Type': 'application/json', 'X-HandoffLink': '1' },
       body: JSON.stringify({ action, ...credentials }),
     });
     assert.equal(response.status, 403);
@@ -251,7 +251,7 @@ test('one empty URL works for direct browser viewing and two HTTP clients', asyn
   const { token, expiresAt } = await (
     await fetch(base + '/api/relay', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-memory-hub': '1' },
+      headers: { 'content-type': 'application/json', 'x-handofflink': '1' },
       body: '{"action":"create"}',
     })
   ).json();
@@ -283,7 +283,7 @@ test('one empty URL works for direct browser viewing and two HTTP clients', asyn
   const peek = await (
     await fetch(base + '/api/relay', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-memory-hub': '1' },
+      headers: { 'content-type': 'application/json', 'x-handofflink': '1' },
       body: JSON.stringify({ action: 'peek', token }),
     })
   ).json();
@@ -303,7 +303,7 @@ test('pasted handoffs resolve locally over web and MCP without editing or reveal
   const post = (path, body, headers = {}) =>
     fetch(base + path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-memory-hub': '1', ...headers },
+      headers: { 'content-type': 'application/json', 'x-handofflink': '1', ...headers },
       body: JSON.stringify(body),
     });
   const relay = (body) => post('/api/relay', body);

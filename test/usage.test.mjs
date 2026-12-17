@@ -27,7 +27,7 @@ async function verify(t, storage) {
   const send = async (path, body, status = 200, auth = {}) => {
     const r = await fetch(url + path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-memory-hub': '1', ...auth },
+      headers: { 'content-type': 'application/json', 'x-handofflink': '1', ...auth },
       body: JSON.stringify(body),
     });
     assert.equal(r.status, status);

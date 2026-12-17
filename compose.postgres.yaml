@@ -1,15 +1,15 @@
-name: memory-hub-pg
+name: handofflink-pg
 services:
   db:
     image: ${POSTGRES_IMAGE:-postgres:16-alpine}
     environment:
-      POSTGRES_DB: memoryhub
-      POSTGRES_USER: memoryhub
+      POSTGRES_DB: handofflink
+      POSTGRES_USER: handofflink
       POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a random hex string}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U memoryhub -d memoryhub"]
+      test: ["CMD-SHELL", "pg_isready -U handofflink -d handofflink"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -32,7 +32,7 @@ services:
       HOMEPAGE_SAMPLE_END: "${HOMEPAGE_SAMPLE_END:-}"
       AUTO_CHECK_UPDATES: ${AUTO_CHECK_UPDATES:-true}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:8787}
-      DATABASE_URL: postgresql://memoryhub:${PG_PASSWORD}@db:5432/memoryhub
+      DATABASE_URL: postgresql://handofflink:${PG_PASSWORD}@db:5432/handofflink
       PG_POOL_SIZE: ${PG_POOL_SIZE:-12}
       DB_QUEUE_LIMIT: ${DB_QUEUE_LIMIT:-3072}
       TRUSTED_PROXY_IP: ${TRUSTED_PROXY_IP:-}
